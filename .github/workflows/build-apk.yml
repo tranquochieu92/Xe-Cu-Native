@@ -25,8 +25,7 @@ jobs:
           fi
 
           python3 -c '
-          import os
-          from PIL import Image, ImageDraw
+          import os, zlib, struct
 
           main_xml = "project_src/app/src/main/res/layout/activity_main.xml"
           if os.path.exists(main_xml):
@@ -41,11 +40,12 @@ jobs:
           icon_path = "project_src/app/src/main/res/mipmap/ic_launcher.png"
           if not os.path.exists(icon_path):
               os.makedirs(os.path.dirname(icon_path), exist_ok=True)
-              img = Image.new("RGBA", (192, 192), (24, 90, 189, 255))
-              d = ImageDraw.Draw(img)
-              d.rounded_rectangle([24, 24, 168, 168], radius=36, fill=(24, 90, 189, 255), outline=(255, 255, 255, 255), width=6)
-              d.rounded_rectangle([44, 88, 148, 128], radius=16, fill=(255, 255, 255, 255))
-              img.save(icon_path, "PNG")
+              w, h = 48, 48
+              raw = b"".join(b"\x00" + b"\x18\x5a\xbd\xff" * w for _ in range(h))
+              def chunk(tag, data):
+                  return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", zlib.crc32(tag + data) & 0xffffffff)
+              png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack("!IIBBBBB", w, h, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+              open(icon_path, "wb").write(png)
           '
 
       - name: Set up JDK 17
