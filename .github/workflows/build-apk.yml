@@ -13,7 +13,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Prepare source and fix resources
+      - name: Prepare source and fix all XMLs
         run: |
           rm -rf project_src
           mkdir -p project_src
@@ -25,17 +25,18 @@ jobs:
           fi
 
           python3 -c '
-          import os, zlib, struct
+          import os, glob, zlib, struct
 
-          main_xml = "project_src/app/src/main/res/layout/activity_main.xml"
-          if os.path.exists(main_xml):
-              s = open(main_xml, encoding="utf-8").read()
+          for p in glob.glob("project_src/**/*.xml", recursive=True):
+              s = open(p, encoding="utf-8").read()
               s = s.replace("xmlns:app=\"http://schemas.android.com/apk/res/android\"", "xmlns:app=\"http://schemas.android.com/apk/res-auto\"")
-              target = "</com.google.android.material.button.MaterialButton\n                            android:id=\"@+id/btnSaveAccountConfig\""
-              fix = "</com.google.android.material.textfield.TextInputLayout>\n\n                        " + target
-              if target in s and "</com.google.android.material.textfield.TextInputLayout>\n\n                        <com.google.android.material.button.MaterialButton\n                            android:id=\"@+id/btnSaveAccountConfig\"" not in s:
-                  s = s.replace(target, fix, 1)
-              open(main_xml, "w", encoding="utf-8").write(s)
+              s = s.replace("xmlns:app=\"http://schemas.android.com/apk/res/auto\"", "xmlns:app=\"http://schemas.android.com/apk/res-auto\"")
+              if p.endswith("activity_main.xml"):
+                  target = "</com.google.android.material.button.MaterialButton\n                            android:id=\"@+id/btnSaveAccountConfig\""
+                  fix = "</com.google.android.material.textfield.TextInputLayout>\n\n                        " + target
+                  if target in s and "</com.google.android.material.textfield.TextInputLayout>\n\n                        <com.google.android.material.button.MaterialButton\n                            android:id=\"@+id/btnSaveAccountConfig\"" not in s:
+                      s = s.replace(target, fix, 1)
+              open(p, "w", encoding="utf-8").write(s)
 
           icon_path = "project_src/app/src/main/res/mipmap/ic_launcher.png"
           if not os.path.exists(icon_path):
