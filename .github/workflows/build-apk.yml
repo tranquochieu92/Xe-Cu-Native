@@ -13,17 +13,40 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unzip project
+      - name: Prepare source and fix resources
         run: |
+          rm -rf project_src
           mkdir -p project_src
           ZIP_FILE=$(ls *.zip 2>/dev/null | head -n 1)
           if [ -n "$ZIP_FILE" ]; then
-            echo "Found zip: $ZIP_FILE"
             unzip -o "$ZIP_FILE" -d project_src
           else
-            echo "No zip found, copying repo files..."
-            cp -r ./* project_src/ 2>/dev/null || true
+            find . -maxdepth 1 ! -name '.' ! -name 'project_src' ! -name '.git' -exec cp -r {} project_src/ \;
           fi
+
+          python3 -c '
+          import os
+          from PIL import Image, ImageDraw
+
+          main_xml = "project_src/app/src/main/res/layout/activity_main.xml"
+          if os.path.exists(main_xml):
+              s = open(main_xml, encoding="utf-8").read()
+              s = s.replace("xmlns:app=\"http://schemas.android.com/apk/res/android\"", "xmlns:app=\"http://schemas.android.com/apk/res-auto\"")
+              target = "</com.google.android.material.button.MaterialButton\n                            android:id=\"@+id/btnSaveAccountConfig\""
+              fix = "</com.google.android.material.textfield.TextInputLayout>\n\n                        " + target
+              if target in s and "</com.google.android.material.textfield.TextInputLayout>\n\n                        <com.google.android.material.button.MaterialButton\n                            android:id=\"@+id/btnSaveAccountConfig\"" not in s:
+                  s = s.replace(target, fix, 1)
+              open(main_xml, "w", encoding="utf-8").write(s)
+
+          icon_path = "project_src/app/src/main/res/mipmap/ic_launcher.png"
+          if not os.path.exists(icon_path):
+              os.makedirs(os.path.dirname(icon_path), exist_ok=True)
+              img = Image.new("RGBA", (192, 192), (24, 90, 189, 255))
+              d = ImageDraw.Draw(img)
+              d.rounded_rectangle([24, 24, 168, 168], radius=36, fill=(24, 90, 189, 255), outline=(255, 255, 255, 255), width=6)
+              d.rounded_rectangle([44, 88, 148, 128], radius=16, fill=(255, 255, 255, 255))
+              img.save(icon_path, "PNG")
+          '
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
