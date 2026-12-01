@@ -14,7 +14,16 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Unzip project
-        run: unzip -o salon_xe_cu_native_complete_v4.zip -d project_src
+        run: |
+          mkdir -p project_src
+          ZIP_FILE=$(ls *.zip 2>/dev/null | head -n 1)
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Found zip: $ZIP_FILE"
+            unzip -o "$ZIP_FILE" -d project_src
+          else
+            echo "No zip found, copying repo files..."
+            cp -r ./* project_src/ 2>/dev/null || true
+          fi
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
