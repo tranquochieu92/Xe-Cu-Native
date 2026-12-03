@@ -122,15 +122,13 @@ class NativeAndroidBridge(
             try {
                 val cleanB64 = base64Data.substringAfter("base64,", base64Data)
                 val bytes = Base64.decode(cleanB64, Base64.DEFAULT)
-                val safeName = (fileName ?: "export.bin").replace(Regex("[^a-zA-Z0-9._\- ]"), "_")
+                val safeName = (fileName ?: "export.bin").replace(Regex("[^a-zA-Z0-9._ -]"), "_")
 
-                // Save into Downloads when possible
                 val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
                 if (!downloadsDir.exists()) downloadsDir.mkdirs()
                 val dlFile = File(downloadsDir, safeName)
                 FileOutputStream(dlFile).use { it.write(bytes) }
 
-                // Also place in cache for instant share/view via FileProvider
                 val cacheDir = File(activity.cacheDir, "exports").apply { if (!exists()) mkdirs() }
                 val sharedFile = File(cacheDir, safeName)
                 FileOutputStream(sharedFile).use { it.write(bytes) }

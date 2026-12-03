@@ -12,7 +12,7 @@ import java.io.FileOutputStream
 object ExportFileHelper {
     fun sanitizeFileName(rawName: String?, fallback: String = "export.bin"): String {
         val base = rawName?.trim()?.takeIf { it.isNotEmpty() } ?: fallback
-        return base.replace(Regex("[^a-zA-Z0-9._\- ]"), "_")
+        return base.replace(Regex("[^a-zA-Z0-9._ -]"), "_")
     }
 
     fun saveBase64ToDownloadsAndShare(
