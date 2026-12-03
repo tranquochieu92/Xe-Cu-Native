@@ -1,0 +1,265 @@
+<style id="salonxecu-native-top-inset-style">
+:root {
+  --native-top-inset: env(safe-area-inset-top, 40px);
+}
+
+html.is-native-android,
+html.is-native-android body {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+}
+
+html.is-native-android [title*="Full" i],
+html.is-native-android [aria-label*="Full" i],
+html.is-native-android [title*="Toàn màn hình" i],
+html.is-native-android [aria-label*="Toàn màn hình" i],
+html.is-native-android button[id*="fullscreen" i],
+html.is-native-android button[id*="fullView" i],
+html.is-native-android button[class*="fullscreen" i],
+html.is-native-android button[class*="full-view" i],
+html.is-native-android [data-native-hide-fullview="1"] {
+  display: none !important;
+}
+
+#nativeOtaCard {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  padding: 14px;
+  margin: 12px 0;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+#nativeOtaCard h4 {
+  margin: 0 0 6px 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #111827;
+}
+#nativeOtaCard .ota-meta {
+  font-size: 12px;
+  color: #4b5563;
+  margin-bottom: 10px;
+}
+#nativeOtaCard input.ota-url-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+#nativeOtaCard .ota-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#nativeOtaCard button.ota-btn {
+  border: none;
+  border-radius: 9px;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#nativeOtaCard button.ota-btn-primary {
+  background: #6d28d9;
+  color: #ffffff;
+}
+#nativeOtaCard button.ota-btn-secondary {
+  background: #f3f4f6;
+  color: #1f2937;
+}
+</style>
+
+<script id="salonxecu-native-v5-2-script">
+(function() {
+  function getTopPadPx(topDp) {
+    const val = (typeof topDp === 'number' && topDp >= 24)
+      ? topDp
+      : (window.__NATIVE_TOP_INSET_DP__ || 40);
+    return Math.max(36, val);
+  }
+
+  function applyTopSafePadding(topDp) {
+    const pad = getTopPadPx(topDp);
+    document.documentElement.classList.add('is-native-android');
+    document.documentElement.style.setProperty('--native-top-inset', pad + 'px');
+
+    const candidates = Array.from(document.querySelectorAll('header, nav, .header, .top-bar, .topbar, .app-header, [class*="header" i], [class*="topbar" i], [id*="header" i], body > div, #app > div, #root > div'));
+    for (const el of candidates) {
+      if (!el || el.id === 'nativeOtaCard') continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 160 && rect.height > 28 && rect.height < 160 && rect.top >= -4 && rect.top <= 60) {
+        const currentPad = parseFloat(getComputedStyle(el).paddingTop) || 0;
+        const basePad = parseFloat(el.getAttribute('data-base-pt') || currentPad) || 0;
+        if (!el.getAttribute('data-base-pt')) {
+          el.setAttribute('data-base-pt', String(basePad));
+        }
+        el.style.setProperty('padding-top', (basePad + pad) + 'px', 'important');
+        return;
+      }
+    }
+
+    if (document.body) {
+      const baseBodyPt = parseFloat(document.body.getAttribute('data-base-pt') || '0') || 0;
+      if (!document.body.getAttribute('data-base-pt')) {
+        document.body.setAttribute('data-base-pt', String(baseBodyPt));
+      }
+      document.body.style.setProperty('padding-top', (baseBodyPt + pad) + 'px', 'important');
+    }
+  }
+
+  function hideFullViewButtons() {
+    const candidates = Array.from(document.querySelectorAll('button, [role="button"], a, div, span'));
+    candidates.forEach(el => {
+      if (el.closest('#nativeOtaCard')) return;
+      const meta = (
+        (el.getAttribute('title') || '') + ' ' +
+        (el.getAttribute('aria-label') || '') + ' ' +
+        (el.id || '') + ' ' +
+        (typeof el.className === 'string' ? el.className : '')
+      ).toLowerCase();
+
+      const hasFullKeyword =
+        meta.includes('fullscreen') ||
+        meta.includes('full-screen') ||
+        meta.includes('full screen') ||
+        meta.includes('fullview') ||
+        meta.includes('full-view') ||
+        meta.includes('full view') ||
+        meta.includes('toàn màn hình') ||
+        meta.includes('toan man hinh');
+
+      const svg = el.querySelector('svg');
+      let looksLikeExpandBox = false;
+      if (svg) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 0 && rect.width <= 54 && rect.height <= 54 && rect.top < 120 && rect.left > 140) {
+          const prev = el.previousElementSibling;
+          const next = el.nextElementSibling;
+          const nearSync =
+            ((prev && ((prev.getAttribute('title') || '') + (prev.getAttribute('aria-label') || '') + prev.innerHTML).toLowerCase().includes('sync')) ||
+             (next && ((next.getAttribute('title') || '') + (next.getAttribute('aria-label') || '') + next.innerHTML).toLowerCase().includes('sync')));
+          if (nearSync) looksLikeExpandBox = true;
+        }
+      }
+
+      if (hasFullKeyword || looksLikeExpandBox) {
+        el.setAttribute('data-native-hide-fullview', '1');
+        el.style.setProperty('display', 'none', 'important');
+      }
+    });
+  }
+
+  function findAccountTabContainer() {
+    const panels = Array.from(document.querySelectorAll('section, div, main'));
+    for (const p of panels) {
+      if (p.id === 'nativeOtaCard' || p.closest('#nativeOtaCard')) continue;
+      const txt = (p.innerText || '');
+      const rect = p.getBoundingClientRect();
+      if (rect.width > 200 && rect.height > 120 &&
+          (txt.includes('Đăng xuất') || txt.includes('Đổi mật khẩu') || txt.includes('Thông tin tài khoản') || txt.includes('Tài khoản'))) {
+        const style = getComputedStyle(p);
+        if (style.display !== 'none' && style.visibility !== 'hidden') {
+          return p;
+        }
+      }
+    }
+    return null;
+  }
+
+  function ensureOtaSectionInAccountTab() {
+    const target = findAccountTabContainer();
+    if (!target) return;
+    if (document.getElementById('nativeOtaCard')) {
+      if (!target.contains(document.getElementById('nativeOtaCard'))) {
+        target.appendChild(document.getElementById('nativeOtaCard'));
+      }
+      return;
+    }
+
+    let info = { webVersion: 'bundled', manifestUrl: '' };
+    if (window.AndroidBridge && typeof window.AndroidBridge.getOtaStatusJson === 'function') {
+      try {
+        info = JSON.parse(window.AndroidBridge.getOtaStatusJson());
+      } catch (_e) {}
+    }
+
+    const card = document.createElement('div');
+    card.id = 'nativeOtaCard';
+    card.innerHTML = `
+      <h4>Cập nhật OTA &amp; Phiên bản ứng dụng</h4>
+      <div class="ota-meta" id="nativeOtaStatusText">Phiên bản Web đang chạy: <b>${info.webVersion || 'bundled'}</b></div>
+      <input type="url" class="ota-url-input" id="nativeOtaManifestInput"
+        placeholder="Dán link ota-manifest.json (GitHub Raw / Supabase / Vercel)"
+        value="${info.manifestUrl || ''}" />
+      <div class="ota-actions">
+        <button type="button" class="ota-btn ota-btn-primary" id="btnNativeCheckOta">Kiểm tra &amp; cập nhật OTA</button>
+        <button type="button" class="ota-btn ota-btn-secondary" id="btnNativeResetOta">Về bản gốc trong app</button>
+      </div>
+    `;
+    target.appendChild(card);
+
+    document.getElementById('btnNativeCheckOta').addEventListener('click', function() {
+      const url = (document.getElementById('nativeOtaManifestInput').value || '').trim();
+      if (!url) {
+        alert('Vui lòng nhập đường dẫn file ota-manifest.json trước.');
+        return;
+      }
+      if (window.AndroidBridge && typeof window.AndroidBridge.checkAndApplyOta === 'function') {
+        window.AndroidBridge.checkAndApplyOta(url, true);
+      } else {
+        alert('Chức năng OTA hoạt động khi chạy trên bản ứng dụng Android.');
+      }
+    });
+
+    document.getElementById('btnNativeResetOta').addEventListener('click', function() {
+      if (window.AndroidBridge && typeof window.AndroidBridge.resetOtaToBundled === 'function') {
+        window.AndroidBridge.resetOtaToBundled();
+      }
+    });
+  }
+
+  window.scheduleNativeCustomerReminder = function(id, timestampMs, title, body) {
+    if (window.AndroidBridge && typeof window.AndroidBridge.scheduleCustomerReminder === 'function') {
+      window.AndroidBridge.scheduleCustomerReminder(String(id), Number(timestampMs), String(title), String(body));
+      return true;
+    }
+    return false;
+  };
+
+  window.cancelNativeCustomerReminder = function(id) {
+    if (window.AndroidBridge && typeof window.AndroidBridge.cancelCustomerReminder === 'function') {
+      window.AndroidBridge.cancelCustomerReminder(String(id));
+      return true;
+    }
+    return false;
+  };
+
+  window.applyNativeUiTweaks = function(topDp) {
+    applyTopSafePadding(topDp);
+    hideFullViewButtons();
+    ensureOtaSectionInAccountTab();
+  };
+
+  window.onNativeTopInsetChange = function(topDp) {
+    window.applyNativeUiTweaks(topDp);
+  };
+
+  window.addEventListener('nativeAndroidReady', function() {
+    window.applyNativeUiTweaks(window.__NATIVE_TOP_INSET_DP__);
+  });
+
+  document.addEventListener('DOMContentLoaded', function() {
+    window.applyNativeUiTweaks(window.__NATIVE_TOP_INSET_DP__);
+    if (document.body) {
+      const obs = new MutationObserver(function() {
+        hideFullViewButtons();
+        ensureOtaSectionInAccountTab();
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+    }
+  });
+})();
+</script>
