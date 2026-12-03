@@ -1,0 +1,1 @@
+-keep class com.hieuwill.salonxecu.data.** { *; }
