@@ -19,6 +19,7 @@ import android.webkit.JavascriptInterface
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 
@@ -90,6 +91,40 @@ class NativeAndroidBridge(
     }
 
     @JavascriptInterface
+    fun scheduleCustomerReminder(
+        id: String?,
+        triggerAtMillis: Long,
+        title: String?,
+        body: String?
+    ) {
+        val reminderId = id?.takeIf { it.isNotBlank() } ?: "reminder_${System.currentTimeMillis()}"
+        val safeTitle = title?.takeIf { it.isNotBlank() } ?: "Nhắc lịch gọi lại khách hàng"
+        val safeBody = body?.takeIf { it.isNotBlank() } ?: "Đã đến thời gian gọi lại khách hàng quan tâm xe"
+
+        activity.runOnUiThread {
+            try {
+                activity.requestNotificationPermissionIfNeeded()
+                ReminderReceiver.scheduleReminder(
+                    context = activity.applicationContext,
+                    id = reminderId,
+                    triggerAtMillis = triggerAtMillis,
+                    title = safeTitle,
+                    body = safeBody,
+                    openTab = "customers"
+                )
+            } catch (_: Exception) {}
+        }
+    }
+
+    @JavascriptInterface
+    fun cancelCustomerReminder(id: String?) {
+        val reminderId = id?.takeIf { it.isNotBlank() } ?: return
+        try {
+            ReminderReceiver.cancelReminder(activity.applicationContext, reminderId)
+        } catch (_: Exception) {}
+    }
+
+    @JavascriptInterface
     fun triggerCustomerReminderNotification(id: String?, title: String?, body: String?) {
         activity.runOnUiThread {
             try {
@@ -103,7 +138,7 @@ class NativeAndroidBridge(
 
                 val builder = NotificationCompat.Builder(activity, SalonApplication.CHANNEL_REMINDERS)
                     .setSmallIcon(R.mipmap.ic_launcher)
-                    .setContentTitle(title ?: "Nhắc lịch gọi khách hàng")
+                    .setContentTitle(title ?: "Nhắc lịch gọi lại khách hàng")
                     .setContentText(body ?: "Đến hẹn gọi lại khách hàng quan tâm xe")
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setAutoCancel(true)
@@ -113,6 +148,59 @@ class NativeAndroidBridge(
                 nm.notify((id ?: System.currentTimeMillis().toString()).hashCode(), builder.build())
             } catch (_: Exception) {}
         }
+    }
+
+    @JavascriptInterface
+    fun checkAndApplyOta(manifestUrl: String?, reloadWhenUpdated: Boolean) {
+        val url = manifestUrl?.trim().orEmpty()
+        Thread {
+            val updated = OtaUpdateManager.checkAndApplyWebOta(
+                context = activity.applicationContext,
+                manifestUrl = url,
+                onStatus = { statusMsg ->
+                    activity.runOnUiThread {
+                        Toast.makeText(activity, statusMsg, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
+            if (updated && reloadWhenUpdated) {
+                activity.reloadWebViewFromCurrentSource()
+            }
+        }.start()
+    }
+
+    @JavascriptInterface
+    fun downloadApkUpdate(apkUrl: String?, fileName: String?) {
+        val url = apkUrl?.trim().orEmpty()
+        if (url.isEmpty()) return
+        val name = fileName?.takeIf { it.isNotBlank() } ?: "SalonXeCu-Update.apk"
+        Thread {
+            OtaUpdateManager.downloadAndInstallApk(
+                context = activity.applicationContext,
+                apkUrl = url,
+                fileName = name,
+                onStatus = { statusMsg ->
+                    activity.runOnUiThread {
+                        Toast.makeText(activity, statusMsg, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
+        }.start()
+    }
+
+    @JavascriptInterface
+    fun resetOtaToBundled() {
+        OtaUpdateManager.resetToBundledWeb(activity.applicationContext)
+        activity.reloadWebViewFromCurrentSource()
+    }
+
+    @JavascriptInterface
+    fun getOtaStatusJson(): String {
+        return JSONObject().apply {
+            put("webVersion", OtaUpdateManager.getActiveWebVersion(activity.applicationContext))
+            put("manifestUrl", OtaUpdateManager.getManifestUrl(activity.applicationContext))
+            put("entryUrl", OtaUpdateManager.getWebEntryUrl(activity.applicationContext))
+        }.toString()
     }
 
     @JavascriptInterface

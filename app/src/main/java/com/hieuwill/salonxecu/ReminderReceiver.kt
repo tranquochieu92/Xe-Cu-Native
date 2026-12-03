@@ -1,0 +1,211 @@
+package com.hieuwill.salonxecu
+
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import org.json.JSONArray
+import org.json.JSONObject
+
+class ReminderReceiver : BroadcastReceiver() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            rescheduleAllStoredReminders(context)
+            return
+        }
+
+        val reminderId = intent.getStringExtra(EXTRA_ID) ?: "crm_${System.currentTimeMillis()}"
+        val title = intent.getStringExtra(EXTRA_TITLE) ?: "Nhắc lịch gọi lại khách hàng"
+        val body = intent.getStringExtra(EXTRA_BODY) ?: "Đã đến giờ gọi lại khách hàng quan tâm xe"
+        val targetTab = intent.getStringExtra(EXTRA_TAB) ?: "customers"
+
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("open_tab", targetTab)
+            putExtra("reminder_id", reminderId)
+        }
+        val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            reminderId.hashCode(),
+            openIntent,
+            piFlags
+        )
+
+        val builder = NotificationCompat.Builder(context, SalonApplication.CHANNEL_REMINDERS)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(reminderId.hashCode(), builder.build())
+
+        removeReminderFromStorage(context, reminderId)
+    }
+
+    companion object {
+        const val EXTRA_ID = "extra_reminder_id"
+        const val EXTRA_TITLE = "extra_reminder_title"
+        const val EXTRA_BODY = "extra_reminder_body"
+        const val EXTRA_TAB = "extra_reminder_tab"
+        private const val PREFS_NAME = "salon_xe_cu_reminders"
+        private const val KEY_ITEMS = "scheduled_reminders_json"
+
+        fun scheduleReminder(
+            context: Context,
+            id: String,
+            triggerAtMillis: Long,
+            title: String,
+            body: String,
+            openTab: String = "customers"
+        ) {
+            val safeTime = maxOf(triggerAtMillis, System.currentTimeMillis() + 1000L)
+            saveReminderToStorage(context, id, safeTime, title, body, openTab)
+
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val intent = Intent(context, ReminderReceiver::class.java).apply {
+                putExtra(EXTRA_ID, id)
+                putExtra(EXTRA_TITLE, title)
+                putExtra(EXTRA_BODY, body)
+                putExtra(EXTRA_TAB, openTab)
+            }
+            val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                id.hashCode(),
+                intent,
+                piFlags
+            )
+
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    if (alarmManager.canScheduleExactAlarms()) {
+                        alarmManager.setExactAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP,
+                            safeTime,
+                            pendingIntent
+                        )
+                    } else {
+                        alarmManager.setAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP,
+                            safeTime,
+                            pendingIntent
+                        )
+                    }
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setExactAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP,
+                        safeTime,
+                        pendingIntent
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    alarmManager.setExact(AlarmManager.RTC_WAKEUP, safeTime, pendingIntent)
+                }
+            } catch (_: Exception) {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    safeTime,
+                    pendingIntent
+                )
+            }
+        }
+
+        fun cancelReminder(context: Context, id: String) {
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val intent = Intent(context, ReminderReceiver::class.java)
+            val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                id.hashCode(),
+                intent,
+                piFlags
+            )
+            alarmManager.cancel(pendingIntent)
+            removeReminderFromStorage(context, id)
+        }
+
+        private fun saveReminderToStorage(
+            context: Context,
+            id: String,
+            triggerAtMillis: Long,
+            title: String,
+            body: String,
+            openTab: String
+        ) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val arr = try {
+                JSONArray(prefs.getString(KEY_ITEMS, "[]"))
+            } catch (_: Exception) {
+                JSONArray()
+            }
+            val nextArr = JSONArray()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                if (obj.optString("id") != id) {
+                    nextArr.put(obj)
+                }
+            }
+            val item = JSONObject().apply {
+                put("id", id)
+                put("triggerAtMillis", triggerAtMillis)
+                put("title", title)
+                put("body", body)
+                put("openTab", openTab)
+            }
+            nextArr.put(item)
+            prefs.edit().putString(KEY_ITEMS, nextArr.toString()).apply()
+        }
+
+        private fun removeReminderFromStorage(context: Context, id: String) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val arr = try {
+                JSONArray(prefs.getString(KEY_ITEMS, "[]"))
+            } catch (_: Exception) {
+                return
+            }
+            val nextArr = JSONArray()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                if (obj.optString("id") != id) {
+                    nextArr.put(obj)
+                }
+            }
+            prefs.edit().putString(KEY_ITEMS, nextArr.toString()).apply()
+        }
+
+        fun rescheduleAllStoredReminders(context: Context) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val arr = try {
+                JSONArray(prefs.getString(KEY_ITEMS, "[]"))
+            } catch (_: Exception) {
+                return
+            }
+            val now = System.currentTimeMillis()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val id = obj.optString("id", "")
+                val time = obj.optLong("triggerAtMillis", 0L)
+                if (id.isNotBlank() && time > now) {
+                    scheduleReminder(
+                        context = context,
+                        id = id,
+                        triggerAtMillis = time,
+                        title = obj.optString("title", "Nhắc lịch gọi lại khách hàng"),
+                        body = obj.optString("body", "Đã đến giờ gọi lại khách hàng quan tâm xe"),
+                        openTab = obj.optString("openTab", "customers")
+                    )
+                }
+            }
+        }
+    }
+}
