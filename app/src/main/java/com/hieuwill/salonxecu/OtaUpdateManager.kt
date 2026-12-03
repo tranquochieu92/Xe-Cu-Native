@@ -17,17 +17,23 @@ object OtaUpdateManager {
     private const val PREFS_OTA = "salon_xe_cu_ota_prefs"
     private const val KEY_WEB_VERSION = "active_web_version"
     private const val KEY_MANIFEST_URL = "ota_manifest_url"
+    const val DEFAULT_MANIFEST_URL =
+        "https://raw.githubusercontent.com/hieuwill/salonxecu/main/ota-manifest.json"
 
     fun getManifestUrl(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_OTA, Context.MODE_PRIVATE)
-        return prefs.getString(KEY_MANIFEST_URL, "") ?: ""
+        val saved = prefs.getString(KEY_MANIFEST_URL, "")?.trim().orEmpty()
+        return saved.ifEmpty { DEFAULT_MANIFEST_URL }
     }
 
     fun setManifestUrl(context: Context, url: String) {
-        context.getSharedPreferences(PREFS_OTA, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_MANIFEST_URL, url.trim())
-            .apply()
+        val clean = url.trim()
+        if (clean.isNotEmpty()) {
+            context.getSharedPreferences(PREFS_OTA, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_MANIFEST_URL, clean)
+                .apply()
+        }
     }
 
     fun getActiveWebVersion(context: Context): String {
@@ -60,28 +66,43 @@ object OtaUpdateManager {
         manifestUrl: String,
         onStatus: (String) -> Unit
     ): Boolean {
-        val cleanUrl = manifestUrl.trim()
-        if (cleanUrl.isEmpty()) {
-            onStatus("Chưa cấu hình URL manifest OTA")
-            return false
-        }
+        val cleanUrl = manifestUrl.trim().ifEmpty { getManifestUrl(context) }
         setManifestUrl(context, cleanUrl)
 
         return try {
             onStatus("Đang kiểm tra bản cập nhật OTA...")
-            val jsonText = downloadText(cleanUrl)
+            val separator = if (cleanUrl.contains("?")) "&" else "?"
+            val jsonText = downloadText("$cleanUrl${separator}t=${System.currentTimeMillis()}")
             val json = JSONObject(jsonText)
+
             val remoteWebVersion = json.optString("web_version", "")
+                .ifBlank { json.optString("version", "") }
+                .ifBlank { json.optString("latestVersion", "") }
+                .trim()
             val webHtmlUrl = json.optString("web_html_url", "")
+                .ifBlank { json.optString("webHtmlUrl", "") }
+                .trim()
+            val apkUrl = json.optString("apk_url", "")
+                .ifBlank { json.optString("apkUrl", "") }
+                .ifBlank { json.optString("downloadUrl", "") }
+                .trim()
             val expectedSha256 = json.optString("sha256", "").trim().lowercase()
 
             if (webHtmlUrl.isBlank()) {
-                onStatus("Manifest không có web_html_url")
+                if (apkUrl.isNotBlank()) {
+                    onStatus("Có bản APK mới ($remoteWebVersion), đang tải...")
+                    downloadAndInstallApk(context, apkUrl, "SalonXeCu-$remoteWebVersion.apk", onStatus)
+                    return true
+                }
+                onStatus("Manifest chưa có link cập nhật (web_html_url / apkUrl)")
                 return false
             }
 
             val currentVersion = getActiveWebVersion(context)
-            if (remoteWebVersion.isNotBlank() && remoteWebVersion == currentVersion && File(context.filesDir, "ota_web/index.html").exists()) {
+            if (remoteWebVersion.isNotBlank() &&
+                remoteWebVersion == currentVersion &&
+                File(context.filesDir, "ota_web/index.html").exists()
+            ) {
                 onStatus("Đang dùng bản Web OTA mới nhất ($currentVersion)")
                 return true
             }
@@ -116,7 +137,7 @@ object OtaUpdateManager {
             onStatus("Đã cập nhật OTA thành công ($remoteWebVersion)")
             true
         } catch (e: Exception) {
-            onStatus("Lỗi kiểm tra OTA: ${e.message}")
+            onStatus("Lỗi kết nối OTA: ${e.message ?: "Kiểm tra lại mạng / link manifest"}")
             false
         }
     }
@@ -158,10 +179,17 @@ object OtaUpdateManager {
 
     private fun downloadBytes(urlStr: String): ByteArray {
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 12000
-            readTimeout = 20000
+            connectTimeout = 15000
+            readTimeout = 25000
+            instanceFollowRedirects = true
+            useCaches = false
             requestMethod = "GET"
             setRequestProperty("User-Agent", "SalonXeCu-Native-OTA")
+            setRequestProperty("Cache-Control", "no-cache")
+        }
+        val code = conn.responseCode
+        if (code !in 200..299) {
+            throw IllegalStateException("HTTP $code")
         }
         return conn.inputStream.use { it.readBytes() }
     }
