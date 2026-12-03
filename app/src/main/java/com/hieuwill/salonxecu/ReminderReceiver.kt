@@ -2,13 +2,11 @@ package com.hieuwill.salonxecu
 
 import android.app.AlarmManager
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -18,16 +16,10 @@ import org.json.JSONObject
 class ReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val action = intent.action
-        if (action == Intent.ACTION_BOOT_COMPLETED ||
-            action == Intent.ACTION_LOCKED_BOOT_COMPLETED ||
-            action == Intent.ACTION_MY_PACKAGE_REPLACED
-        ) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             rescheduleAllStoredReminders(context)
             return
         }
-
-        ensureReminderChannel(context)
 
         val reminderId = intent.getStringExtra(EXTRA_ID) ?: "crm_${System.currentTimeMillis()}"
         val title = intent.getStringExtra(EXTRA_TITLE) ?: "Nhắc lịch gọi lại khách hàng"
@@ -35,7 +27,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val targetTab = intent.getStringExtra(EXTRA_TAB) ?: "customers"
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("open_tab", targetTab)
             putExtra("reminder_id", reminderId)
         }
@@ -74,37 +66,12 @@ class ReminderReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        const val ACTION_REMINDER_ALARM = "com.hieuwill.salonxecu.ACTION_REMINDER_ALARM"
         const val EXTRA_ID = "extra_reminder_id"
         const val EXTRA_TITLE = "extra_reminder_title"
         const val EXTRA_BODY = "extra_reminder_body"
         const val EXTRA_TAB = "extra_reminder_tab"
         private const val PREFS_NAME = "salon_xe_cu_reminders"
         private const val KEY_ITEMS = "scheduled_reminders_json"
-
-        fun ensureReminderChannel(context: Context) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                if (nm.getNotificationChannel(SalonApplication.CHANNEL_REMINDERS) == null) {
-                    val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                    val audioAttrs = AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                    val channel = NotificationChannel(
-                        SalonApplication.CHANNEL_REMINDERS,
-                        "Nhắc lịch gọi lại khách hàng",
-                        NotificationManager.IMPORTANCE_HIGH
-                    ).apply {
-                        description = "Thông báo nhắc hẹn gọi lại khách hàng CRM"
-                        enableVibration(true)
-                        vibrationPattern = longArrayOf(0L, 450L, 200L, 450L)
-                        setSound(soundUri, audioAttrs)
-                    }
-                    nm.createNotificationChannel(channel)
-                }
-            }
-        }
 
         fun scheduleReminder(
             context: Context,
@@ -114,13 +81,11 @@ class ReminderReceiver : BroadcastReceiver() {
             body: String,
             openTab: String = "customers"
         ) {
-            ensureReminderChannel(context)
             val safeTime = maxOf(triggerAtMillis, System.currentTimeMillis() + 1000L)
             saveReminderToStorage(context, id, safeTime, title, body, openTab)
 
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val intent = Intent(context, ReminderReceiver::class.java).apply {
-                action = ACTION_REMINDER_ALARM
                 putExtra(EXTRA_ID, id)
                 putExtra(EXTRA_TITLE, title)
                 putExtra(EXTRA_BODY, body)
@@ -137,14 +102,9 @@ class ReminderReceiver : BroadcastReceiver() {
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     if (alarmManager.canScheduleExactAlarms()) {
-                        val showIntent = PendingIntent.getActivity(
-                            context,
-                            id.hashCode() + 1,
-                            Intent(context, MainActivity::class.java),
-                            piFlags
-                        )
-                        alarmManager.setAlarmClock(
-                            AlarmManager.AlarmClockInfo(safeTime, showIntent),
+                        alarmManager.setExactAndAllowWhileIdle(
+                            AlarmManager.RTC_WAKEUP,
+                            safeTime,
                             pendingIntent
                         )
                     } else {
@@ -175,9 +135,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
         fun cancelReminder(context: Context, id: String) {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            val intent = Intent(context, ReminderReceiver::class.java).apply {
-                action = ACTION_REMINDER_ALARM
-            }
+            val intent = Intent(context, ReminderReceiver::class.java)
             val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             val pendingIntent = PendingIntent.getBroadcast(
                 context,

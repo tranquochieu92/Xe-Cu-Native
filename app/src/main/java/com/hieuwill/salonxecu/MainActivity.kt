@@ -124,9 +124,18 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val statusBars = insets.getInsets(WindowInsetsCompat.Type.statusBars())
             val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
-            topSafeInsetPx = maxOf(statusBars.top, cutout.top)
+            val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            val measuredTop = maxOf(statusBars.top, cutout.top, navBars.top)
+            val fallbackTopPx = (28f * resources.displayMetrics.density).toInt()
+            topSafeInsetPx = if (measuredTop > 0) measuredTop else fallbackTopPx
             pushSafeInsetToWeb()
             insets
+        }
+        binding.root.post {
+            if (topSafeInsetPx <= 0) {
+                topSafeInsetPx = (28f * resources.displayMetrics.density).toInt()
+                pushSafeInsetToWeb()
+            }
         }
     }
 
