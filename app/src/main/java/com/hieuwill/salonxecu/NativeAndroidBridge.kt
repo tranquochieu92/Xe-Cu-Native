@@ -19,7 +19,6 @@ import android.webkit.JavascriptInterface
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
-import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 
@@ -91,40 +90,6 @@ class NativeAndroidBridge(
     }
 
     @JavascriptInterface
-    fun scheduleCustomerReminder(
-        id: String?,
-        triggerAtMillis: Long,
-        title: String?,
-        body: String?
-    ) {
-        val reminderId = id?.takeIf { it.isNotBlank() } ?: "reminder_${System.currentTimeMillis()}"
-        val safeTitle = title?.takeIf { it.isNotBlank() } ?: "Nhắc lịch gọi lại khách hàng"
-        val safeBody = body?.takeIf { it.isNotBlank() } ?: "Đã đến thời gian gọi lại khách hàng quan tâm xe"
-
-        activity.runOnUiThread {
-            try {
-                activity.requestNotificationPermissionIfNeeded()
-                ReminderReceiver.scheduleReminder(
-                    context = activity.applicationContext,
-                    id = reminderId,
-                    triggerAtMillis = triggerAtMillis,
-                    title = safeTitle,
-                    body = safeBody,
-                    openTab = "customers"
-                )
-            } catch (_: Exception) {}
-        }
-    }
-
-    @JavascriptInterface
-    fun cancelCustomerReminder(id: String?) {
-        val reminderId = id?.takeIf { it.isNotBlank() } ?: return
-        try {
-            ReminderReceiver.cancelReminder(activity.applicationContext, reminderId)
-        } catch (_: Exception) {}
-    }
-
-    @JavascriptInterface
     fun triggerCustomerReminderNotification(id: String?, title: String?, body: String?) {
         activity.runOnUiThread {
             try {
@@ -138,7 +103,7 @@ class NativeAndroidBridge(
 
                 val builder = NotificationCompat.Builder(activity, SalonApplication.CHANNEL_REMINDERS)
                     .setSmallIcon(R.mipmap.ic_launcher)
-                    .setContentTitle(title ?: "Nhắc lịch gọi lại khách hàng")
+                    .setContentTitle(title ?: "Nhắc lịch gọi khách hàng")
                     .setContentText(body ?: "Đến hẹn gọi lại khách hàng quan tâm xe")
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setAutoCancel(true)
@@ -151,72 +116,21 @@ class NativeAndroidBridge(
     }
 
     @JavascriptInterface
-    fun checkAndApplyOta(manifestUrl: String?, reloadWhenUpdated: Boolean) {
-        val url = manifestUrl?.trim().orEmpty()
-        Thread {
-            val updated = OtaUpdateManager.checkAndApplyWebOta(
-                context = activity.applicationContext,
-                manifestUrl = url,
-                onStatus = { statusMsg ->
-                    activity.runOnUiThread {
-                        Toast.makeText(activity, statusMsg, Toast.LENGTH_SHORT).show()
-                    }
-                }
-            )
-            if (updated && reloadWhenUpdated) {
-                activity.reloadWebViewFromCurrentSource()
-            }
-        }.start()
-    }
-
-    @JavascriptInterface
-    fun downloadApkUpdate(apkUrl: String?, fileName: String?) {
-        val url = apkUrl?.trim().orEmpty()
-        if (url.isEmpty()) return
-        val name = fileName?.takeIf { it.isNotBlank() } ?: "SalonXeCu-Update.apk"
-        Thread {
-            OtaUpdateManager.downloadAndInstallApk(
-                context = activity.applicationContext,
-                apkUrl = url,
-                fileName = name,
-                onStatus = { statusMsg ->
-                    activity.runOnUiThread {
-                        Toast.makeText(activity, statusMsg, Toast.LENGTH_SHORT).show()
-                    }
-                }
-            )
-        }.start()
-    }
-
-    @JavascriptInterface
-    fun resetOtaToBundled() {
-        OtaUpdateManager.resetToBundledWeb(activity.applicationContext)
-        activity.reloadWebViewFromCurrentSource()
-    }
-
-    @JavascriptInterface
-    fun getOtaStatusJson(): String {
-        return JSONObject().apply {
-            put("webVersion", OtaUpdateManager.getActiveWebVersion(activity.applicationContext))
-            put("manifestUrl", OtaUpdateManager.getManifestUrl(activity.applicationContext))
-            put("entryUrl", OtaUpdateManager.getWebEntryUrl(activity.applicationContext))
-        }.toString()
-    }
-
-    @JavascriptInterface
     fun saveBase64FileAndShare(fileName: String?, mimeType: String?, base64Data: String?) {
         if (base64Data.isNullOrBlank()) return
         activity.runOnUiThread {
             try {
                 val cleanB64 = base64Data.substringAfter("base64,", base64Data)
                 val bytes = Base64.decode(cleanB64, Base64.DEFAULT)
-                val safeName = (fileName ?: "export.bin").replace(Regex("[^a-zA-Z0-9._ -]"), "_")
+                val safeName = (fileName ?: "export.bin").replace(Regex("[^a-zA-Z0-9._\- ]"), "_")
 
+                // Save into Downloads when possible
                 val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
                 if (!downloadsDir.exists()) downloadsDir.mkdirs()
                 val dlFile = File(downloadsDir, safeName)
                 FileOutputStream(dlFile).use { it.write(bytes) }
 
+                // Also place in cache for instant share/view via FileProvider
                 val cacheDir = File(activity.cacheDir, "exports").apply { if (!exists()) mkdirs() }
                 val sharedFile = File(cacheDir, safeName)
                 FileOutputStream(sharedFile).use { it.write(bytes) }

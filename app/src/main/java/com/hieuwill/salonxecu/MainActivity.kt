@@ -2,12 +2,10 @@ package com.hieuwill.salonxecu
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.AlarmManager
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.graphics.Color
+import android.graphics.Bitmap
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -15,7 +13,8 @@ import android.net.NetworkRequest
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
+import android.provider.MediaStore
+import android.util.Base64
 import android.view.View
 import android.view.WindowManager
 import android.webkit.ConsoleMessage
@@ -30,11 +29,13 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.hieuwill.salonxecu.databinding.ActivityMainBinding
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 
 class MainActivity : AppCompatActivity() {
 
@@ -44,7 +45,6 @@ class MainActivity : AppCompatActivity() {
     private var cameraPhotoUri: Uri? = null
     private var connectivityManager: ConnectivityManager? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
-    private var topSafeInsetPx: Int = 0
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -90,20 +90,14 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
 
-        window.setBackgroundDrawableResource(android.R.color.white)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = true
 
-        binding = ActivityMainBinding.inflate(layoutInflater)
-        binding.root.setBackgroundColor(Color.WHITE)
-        setContentView(binding.root)
-
-        setupSystemInsets()
         requestInitialRuntimePermissions()
         setupOfflineBanner()
         setupWebView()
@@ -117,37 +111,6 @@ class MainActivity : AppCompatActivity() {
                     null
                 )
             }, 600)
-        }
-    }
-
-    private fun setupSystemInsets() {
-        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
-            val statusBars = insets.getInsets(WindowInsetsCompat.Type.statusBars())
-            val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
-            topSafeInsetPx = maxOf(statusBars.top, cutout.top)
-            pushSafeInsetToWeb()
-            insets
-        }
-    }
-
-    private fun pushSafeInsetToWeb() {
-        if (!::webView.isInitialized) return
-        val density = resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
-        val topDp = kotlin.math.ceil(topSafeInsetPx / density).toInt()
-        webView.post {
-            webView.evaluateJavascript(
-                """
-                (function() {
-                  window.__NATIVE_TOP_INSET_PX__ = $topSafeInsetPx;
-                  window.__NATIVE_TOP_INSET_DP__ = $topDp;
-                  document.documentElement.style.setProperty('--native-top-inset', '${topDp}px');
-                  if (window.onNativeTopInsetChange) {
-                    window.onNativeTopInsetChange($topDp, $topSafeInsetPx);
-                  }
-                })();
-                """.trimIndent(),
-                null
-            )
         }
     }
 
@@ -172,15 +135,6 @@ class MainActivity : AppCompatActivity() {
         }
         if (needed.isNotEmpty()) {
             runtimePermissionsLauncher.launch(needed.toTypedArray())
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            if (!alarmManager.canScheduleExactAlarms()) {
-                try {
-                    startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
-                } catch (_: Exception) {}
-            }
         }
     }
 
@@ -212,7 +166,7 @@ class MainActivity : AppCompatActivity() {
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         } else {
-            WindowCompat.setDecorFitsSystemWindows(window, false)
+            WindowCompat.setDecorFitsSystemWindows(window, true)
             controller.show(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars())
         }
     }
@@ -260,8 +214,6 @@ class MainActivity : AppCompatActivity() {
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT
             )
-            setBackgroundColor(Color.WHITE)
-            alpha = 0f
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
             isVerticalScrollBarEnabled = true
             isHorizontalScrollBarEnabled = false
@@ -296,7 +248,8 @@ class MainActivity : AppCompatActivity() {
                     val uri = request?.url ?: return false
                     val scheme = uri.scheme?.lowercase() ?: ""
                     if (scheme == "http" || scheme == "https") {
-                        if (uri.host?.contains("supabase.co") == true || uri.scheme == "file") {
+                        // Allow Supabase & external links to open or run normally
+                        if (uri.host?.contains("supabase.co") == true) {
                             return false
                         }
                         try {
@@ -319,18 +272,15 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    pushSafeInsetToWeb()
                     view?.evaluateJavascript(
                         """
                         (function() {
                           window.__IS_NATIVE_ANDROID__ = true;
-                          document.documentElement.classList.add('is-native-android');
                           window.dispatchEvent(new CustomEvent('nativeAndroidReady'));
                         })();
                         """.trimIndent(),
                         null
                     )
-                    view?.animate()?.alpha(1f)?.setDuration(140)?.start()
                 }
             }
 
@@ -374,19 +324,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        binding.webContainer.setBackgroundColor(Color.WHITE)
         binding.webContainer.removeAllViews()
         binding.webContainer.addView(webView)
-        webView.loadUrl(OtaUpdateManager.getWebEntryUrl(this))
-    }
-
-    fun reloadWebViewFromCurrentSource() {
-        if (::webView.isInitialized) {
-            runOnUiThread {
-                webView.alpha = 0f
-                webView.loadUrl(OtaUpdateManager.getWebEntryUrl(this))
-            }
-        }
+        webView.loadUrl("file:///android_asset/web/index.html")
     }
 
     private fun setupBackNavigation() {
@@ -421,7 +361,6 @@ class MainActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (::webView.isInitialized) {
-            pushSafeInsetToWeb()
             webView.post {
                 webView.evaluateJavascript("window.dispatchEvent(new Event('resize'));", null)
             }
