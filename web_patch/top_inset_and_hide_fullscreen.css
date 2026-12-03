@@ -1,0 +1,23 @@
+/* CSS chừa khoảng trống trên cho pin/giờ/thông báo nhưng nền vẫn tràn tai thỏ */
+:root {
+  --native-top-inset: env(safe-area-inset-top, 28px);
+}
+
+.is-native-android body,
+.is-native-android .app-header,
+.is-native-android header,
+.is-native-android .top-header {
+  padding-top: var(--native-top-inset, 28px) !important;
+}
+
+/* Ẩn nút full-view / fullscreen cạnh nút đồng bộ khi chạy trên bản thuần Android */
+.is-native-android [title*="Full"],
+.is-native-android [title*="full"],
+.is-native-android [aria-label*="Full"],
+.is-native-android [aria-label*="full"],
+.is-native-android button[id*="fullscreen" i],
+.is-native-android button[id*="fullView" i],
+.is-native-android button[class*="fullscreen" i],
+.is-native-android button[class*="full-view" i] {
+  display: none !important;
+}

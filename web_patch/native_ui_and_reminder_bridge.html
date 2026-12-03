@@ -1,0 +1,31 @@
+<script>
+(function() {
+  function applyNativeUiTweaks(topDp) {
+    document.documentElement.classList.add('is-native-android');
+    const safeTop = (typeof topDp === 'number' && topDp > 0)
+      ? topDp
+      : (window.__NATIVE_TOP_INSET_DP__ || 28);
+    document.documentElement.style.setProperty('--native-top-inset', safeTop + 'px');
+
+    const syncCandidates = Array.from(document.querySelectorAll('button, [role="button"]'));
+    syncCandidates.forEach(el => {
+      const txt = (el.getAttribute('title') || el.getAttribute('aria-label') || el.id || el.className || '').toLowerCase();
+      if (txt.includes('fullscreen') || txt.includes('full screen') || txt.includes('full-view') || txt.includes('fullview') || txt.includes('toàn màn hình')) {
+        el.style.display = 'none';
+      }
+    });
+  }
+
+  window.onNativeTopInsetChange = function(topDp) {
+    applyNativeUiTweaks(topDp);
+  };
+
+  window.addEventListener('nativeAndroidReady', function() {
+    applyNativeUiTweaks(window.__NATIVE_TOP_INSET_DP__);
+  });
+
+  document.addEventListener('DOMContentLoaded', function() {
+    applyNativeUiTweaks(window.__NATIVE_TOP_INSET_DP__);
+  });
+})();
+</script>
