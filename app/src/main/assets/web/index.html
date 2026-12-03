@@ -204,15 +204,18 @@
     gap: 10px;
   }
 
-  /* Native Android APK: bù khoảng cách tai thỏ/thanh trạng thái & ẩn nút fullscreen thừa */
+  /* Native Android APK / WebView: bù khoảng cách thanh trạng thái & tai thỏ, ẩn nút phóng to */
+  html.is-native-android .top-header,
   html.native-android-apk .top-header {
-    padding-top: max(var(--safe-top), env(safe-area-inset-top, 0px), 28px);
+    padding-top: var(--native-top-inset, max(var(--safe-top), env(safe-area-inset-top, 0px), 28px));
   }
 
+  html.is-native-android .app-shell,
   html.native-android-apk .app-shell {
-    padding-top: calc(max(var(--safe-top), env(safe-area-inset-top, 0px), 28px) + 62px);
+    padding-top: calc(var(--native-top-inset, max(var(--safe-top), env(safe-area-inset-top, 0px), 28px)) + 62px);
   }
 
+  html.is-native-android #btnToggleFullscreen,
   html.native-android-apk #btnToggleFullscreen {
     display: none !important;
   }
@@ -4555,7 +4558,8 @@
     const savedCust = editingCustomerId
       ? appState.customers.find((x) => x.id === editingCustomerId)
       : appState.customers[0];
-    if (savedCust && window.SalonNativeBridge) {
+    const nativeBridge = window.AndroidBridge || window.SalonNativeBridge;
+    if (savedCust && nativeBridge) {
       if (reminderIso) {
         const triggerMs = Date.parse(reminderIso);
         if (Number.isFinite(triggerMs) && triggerMs > Date.now()) {
@@ -4565,12 +4569,12 @@
             savedCust.interestedVehicleName ? `Xe: ${savedCust.interestedVehicleName}` : "",
             savedCust.note ? `Ghi chú: ${savedCust.note}` : ""
           ].filter(Boolean).join(" • ") || "Đã đến giờ gọi lại cho khách hàng.";
-          if (typeof window.SalonNativeBridge.scheduleCustomerReminder === "function") {
-            window.SalonNativeBridge.scheduleCustomerReminder(savedCust.id, triggerMs, title, body);
+          if (typeof nativeBridge.scheduleCustomerReminder === "function") {
+            nativeBridge.scheduleCustomerReminder(savedCust.id, triggerMs, title, body);
           }
         }
-      } else if (typeof window.SalonNativeBridge.cancelCustomerReminder === "function") {
-        window.SalonNativeBridge.cancelCustomerReminder(savedCust.id);
+      } else if (typeof nativeBridge.cancelCustomerReminder === "function") {
+        nativeBridge.cancelCustomerReminder(savedCust.id);
       }
     }
 
@@ -7368,8 +7372,15 @@
     };
   }
 
-  // OTA Update checker for Account tab (ưu tiên Native Kotlin OtaUpdateManager qua SalonNativeBridge)
+  // OTA Update checker for Account tab (ưu tiên Native Kotlin OtaUpdateManager qua AndroidBridge / SalonNativeBridge)
   const OTA_MANIFEST_URL = "https://raw.githubusercontent.com/hieuwill/salonxecu/main/ota-manifest.json";
+
+  window.onNativeTopInsetChange = function onNativeTopInsetChange(topDp) {
+    const safeDp = Math.max(24, Number(topDp) || 0);
+    document.documentElement.style.setProperty("--native-top-inset", `${safeDp}px`);
+    document.documentElement.classList.add("is-native-android");
+    if (typeof syncVisualViewportVars === "function") syncVisualViewportVars();
+  };
 
   window.onNativeOtaStatus = function onNativeOtaStatus(msg) {
     const statusEl = document.getElementById("otaStatusText");
@@ -7386,12 +7397,20 @@
     if (statusEl) statusEl.textContent = "Đang kiểm tra cập nhật OTA...";
     if (dlBtn) dlBtn.style.display = "none";
 
-    if (window.SalonNativeBridge && typeof window.SalonNativeBridge.checkAndApplyOta === "function") {
+    const nativeBridge = window.AndroidBridge || window.SalonNativeBridge;
+    if (nativeBridge && typeof nativeBridge.checkAndApplyOta === "function") {
       try {
-        const savedUrl = (typeof window.SalonNativeBridge.getOtaManifestUrl === "function"
-          ? window.SalonNativeBridge.getOtaManifestUrl()
-          : "") || OTA_MANIFEST_URL;
-        window.SalonNativeBridge.checkAndApplyOta(savedUrl);
+        let savedUrl = OTA_MANIFEST_URL;
+        if (typeof nativeBridge.getOtaStatusJson === "function") {
+          const stRaw = nativeBridge.getOtaStatusJson();
+          if (stRaw) {
+            const stObj = JSON.parse(stRaw);
+            if (stObj && stObj.manifestUrl) savedUrl = stObj.manifestUrl;
+          }
+        } else if (typeof nativeBridge.getOtaManifestUrl === "function") {
+          savedUrl = nativeBridge.getOtaManifestUrl() || OTA_MANIFEST_URL;
+        }
+        nativeBridge.checkAndApplyOta(savedUrl, true);
         return;
       } catch (err) {
         if (statusEl) statusEl.textContent = "Lỗi gọi Native OTA: " + (err?.message || err);
