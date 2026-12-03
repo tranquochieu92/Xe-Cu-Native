@@ -204,6 +204,19 @@
     gap: 10px;
   }
 
+  /* Native Android APK: bù khoảng cách tai thỏ/thanh trạng thái & ẩn nút fullscreen thừa */
+  html.native-android-apk .top-header {
+    padding-top: max(var(--safe-top), env(safe-area-inset-top, 0px), 28px);
+  }
+
+  html.native-android-apk .app-shell {
+    padding-top: calc(max(var(--safe-top), env(safe-area-inset-top, 0px), 28px) + 62px);
+  }
+
+  html.native-android-apk #btnToggleFullscreen {
+    display: none !important;
+  }
+
   .brand-box {
     display: flex;
     align-items: center;
@@ -4538,6 +4551,29 @@
       showToast("Đã lưu khách hàng mới");
     }
 
+    // Đồng bộ nhắc lịch gọi lại sang AlarmManager Native Android (chạy kể cả khi tắt app)
+    const savedCust = editingCustomerId
+      ? appState.customers.find((x) => x.id === editingCustomerId)
+      : appState.customers[0];
+    if (savedCust && window.SalonNativeBridge) {
+      if (reminderIso) {
+        const triggerMs = Date.parse(reminderIso);
+        if (Number.isFinite(triggerMs) && triggerMs > Date.now()) {
+          const title = `⏰ Nhắc gọi lại: ${savedCust.name || "Khách hàng"}`;
+          const body = [
+            savedCust.phone ? `SĐT: ${savedCust.phone}` : "",
+            savedCust.interestedVehicleName ? `Xe: ${savedCust.interestedVehicleName}` : "",
+            savedCust.note ? `Ghi chú: ${savedCust.note}` : ""
+          ].filter(Boolean).join(" • ") || "Đã đến giờ gọi lại cho khách hàng.";
+          if (typeof window.SalonNativeBridge.scheduleCustomerReminder === "function") {
+            window.SalonNativeBridge.scheduleCustomerReminder(savedCust.id, triggerMs, title, body);
+          }
+        }
+      } else if (typeof window.SalonNativeBridge.cancelCustomerReminder === "function") {
+        window.SalonNativeBridge.cancelCustomerReminder(savedCust.id);
+      }
+    }
+
     closeCustomerModal();
     persistLocal(true);
     renderCustomersTab();
@@ -7332,8 +7368,14 @@
     };
   }
 
-  // OTA Update checker for Account tab
+  // OTA Update checker for Account tab (ưu tiên Native Kotlin OtaUpdateManager qua SalonNativeBridge)
   const OTA_MANIFEST_URL = "https://raw.githubusercontent.com/hieuwill/salonxecu/main/ota-manifest.json";
+
+  window.onNativeOtaStatus = function onNativeOtaStatus(msg) {
+    const statusEl = document.getElementById("otaStatusText");
+    if (statusEl && msg) statusEl.textContent = String(msg);
+  };
+
   async function checkForOtaUpdate() {
     const statusEl = document.getElementById("otaStatusText");
     const notesEl = document.getElementById("otaReleaseNotes");
@@ -7341,15 +7383,28 @@
     const curVer = (document.getElementById("appVersionDisplay")?.textContent || "v2.3.5.5").trim();
     const curVerEl = document.getElementById("otaCurrentVersion");
     if (curVerEl) curVerEl.textContent = curVer;
-    if (statusEl) statusEl.textContent = "Đang kiểm tra...";
+    if (statusEl) statusEl.textContent = "Đang kiểm tra cập nhật OTA...";
     if (dlBtn) dlBtn.style.display = "none";
+
+    if (window.SalonNativeBridge && typeof window.SalonNativeBridge.checkAndApplyOta === "function") {
+      try {
+        const savedUrl = (typeof window.SalonNativeBridge.getOtaManifestUrl === "function"
+          ? window.SalonNativeBridge.getOtaManifestUrl()
+          : "") || OTA_MANIFEST_URL;
+        window.SalonNativeBridge.checkAndApplyOta(savedUrl);
+        return;
+      } catch (err) {
+        if (statusEl) statusEl.textContent = "Lỗi gọi Native OTA: " + (err?.message || err);
+        return;
+      }
+    }
 
     try {
       const resp = await fetch(`${OTA_MANIFEST_URL}?t=${Date.now()}`, { cache: "no-store" });
       if (!resp.ok) throw new Error("HTTP " + resp.status);
       const data = await resp.json();
-      const latestVer = String(data.version || data.latestVersion || curVer).trim();
-      const apkUrl = String(data.apkUrl || data.downloadUrl || "").trim();
+      const latestVer = String(data.web_version || data.version || data.latestVersion || curVer).trim();
+      const apkUrl = String(data.apkUrl || data.apk_url || data.downloadUrl || "").trim();
       const notes = String(data.notes || data.changelog || "").trim();
 
       if (notesEl) {
@@ -7370,7 +7425,7 @@
     } catch (_) {
       if (statusEl) statusEl.textContent = "Chưa kết nối được máy chủ OTA";
       if (notesEl && !notesEl.textContent) {
-        notesEl.textContent = "Kiểm tra lại kết nối mạng hoặc cấu hình ota-manifest.json trên kho lưu trữ.";
+        notesEl.textContent = "Kiểm tra lại kết nối mạng hoặc file ota-manifest.json trên GitHub.";
       }
     }
   }
