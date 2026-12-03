@@ -170,15 +170,16 @@
   }
 
   [data-fullscreen="true"] .app-shell {
-    padding-top: 62px;
+    padding-top: calc(var(--safe-top) + 62px);
   }
 
-  /* Top Header - flush at y=0 with zero top black band */
+  /* Top Header - flush edge-to-edge with controlled top inset */
   .top-header {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
+    width: 100vw;
     z-index: 40;
     padding-top: var(--safe-top);
     background: var(--surface);
@@ -188,7 +189,7 @@
   }
 
   [data-fullscreen="true"] .top-header {
-    padding-top: 0;
+    padding-top: var(--safe-top);
     top: 0;
   }
 
@@ -2049,7 +2050,7 @@
         </div>
       </div>
       <div class="header-actions">
-        <button type="button" class="icon-btn" id="btnToggleFullscreen" title="Phóng to toàn màn hình" aria-label="Phóng to toàn màn hình">
+        <button type="button" class="icon-btn" id="btnToggleFullscreen" style="display:none;" title="Phóng to toàn màn hình" aria-label="Phóng to toàn màn hình">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
             <path d="M21 8V5a2 2 0 0 0-2-2h-3"></path>
@@ -2316,6 +2317,18 @@
             <button type="button" class="btn btn-danger btn-sm" id="btnResetLocalData">Xóa dữ liệu máy hiện tại</button>
           </div>
           <div id="excelStorageStatusBox" style="margin-top:8px;font-size:11.5px;color:var(--text-2);"></div>
+        </div>
+
+                <div class="card" id="otaUpdateCard" style="margin-bottom:12px;">
+          <div class="section-title" style="margin-bottom:6px;">Cập nhật OTA</div>
+          <div style="font-size:12px;color:var(--text-2);margin-bottom:8px;">
+            Phiên bản hiện tại: <strong id="otaCurrentVersion">v2.3.5.5</strong> • Trạng thái: <span id="otaStatusText">Sẵn sàng kiểm tra</span>
+          </div>
+          <div id="otaReleaseNotes" style="font-size:11.5px;color:var(--text-3);margin-bottom:8px;white-space:pre-line;"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" class="btn btn-primary btn-sm" id="btnCheckOtaUpdate">Kiểm tra cập nhật OTA</button>
+            <a id="btnDownloadOtaApk" class="btn btn-secondary btn-sm" style="display:none;text-decoration:none;" target="_blank" rel="noopener">Tải bản cập nhật</a>
+          </div>
         </div>
 
         <div class="card" id="appInfoCard" style="margin-bottom:0;">
@@ -7301,6 +7314,69 @@
   });
   window.addEventListener("load", () => {
     setTimeout(checkDueCustomerReminders, 1200);
+  });
+
+
+  // CRM appointment quick-schedule & vehicle linkage helper
+  function getCustomerAppointmentMeta(customer) {
+    if (!customer || !customer.reminderAt) return null;
+    const d = new Date(customer.reminderAt);
+    if (Number.isNaN(d.getTime())) return null;
+    const now = Date.now();
+    const isDue = !customer.reminderNotified && d.getTime() <= now;
+    return {
+      iso: d.toISOString(),
+      timeLabel: `${pad2(d.getHours())}:${pad2(d.getMinutes())} ${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`,
+      isNotified: Boolean(customer.reminderNotified),
+      isDue
+    };
+  }
+
+  // OTA Update checker for Account tab
+  const OTA_MANIFEST_URL = "https://raw.githubusercontent.com/hieuwill/salonxecu/main/ota-manifest.json";
+  async function checkForOtaUpdate() {
+    const statusEl = document.getElementById("otaStatusText");
+    const notesEl = document.getElementById("otaReleaseNotes");
+    const dlBtn = document.getElementById("btnDownloadOtaApk");
+    const curVer = (document.getElementById("appVersionDisplay")?.textContent || "v2.3.5.5").trim();
+    const curVerEl = document.getElementById("otaCurrentVersion");
+    if (curVerEl) curVerEl.textContent = curVer;
+    if (statusEl) statusEl.textContent = "Đang kiểm tra...";
+    if (dlBtn) dlBtn.style.display = "none";
+
+    try {
+      const resp = await fetch(`${OTA_MANIFEST_URL}?t=${Date.now()}`, { cache: "no-store" });
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const data = await resp.json();
+      const latestVer = String(data.version || data.latestVersion || curVer).trim();
+      const apkUrl = String(data.apkUrl || data.downloadUrl || "").trim();
+      const notes = String(data.notes || data.changelog || "").trim();
+
+      if (notesEl) {
+        notesEl.textContent = notes || `Bản mới nhất: ${latestVer}`;
+      }
+      if (latestVer && latestVer !== curVer) {
+        if (statusEl) statusEl.textContent = `Có bản cập nhật ${latestVer}`;
+        if (dlBtn && apkUrl) {
+          dlBtn.href = apkUrl;
+          dlBtn.textContent = `Tải ${latestVer}`;
+          dlBtn.style.display = "inline-flex";
+        }
+        showToast(`Phát hiện bản cập nhật OTA ${latestVer}`);
+      } else {
+        if (statusEl) statusEl.textContent = "Đang dùng bản mới nhất";
+        showToast("Ứng dụng đang ở phiên bản mới nhất.");
+      }
+    } catch (_) {
+      if (statusEl) statusEl.textContent = "Chưa kết nối được máy chủ OTA";
+      if (notesEl && !notesEl.textContent) {
+        notesEl.textContent = "Kiểm tra lại kết nối mạng hoặc cấu hình ota-manifest.json trên kho lưu trữ.";
+      }
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("btnCheckOtaUpdate")?.addEventListener("click", checkForOtaUpdate);
   });
 
 </script>
