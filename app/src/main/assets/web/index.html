@@ -2884,6 +2884,7 @@
   let calViewMonth = new Date().getMonth();
   let autoSyncTimer = null;
   let isSyncingNow = false;
+  let hasPendingCloudSync = false;
   function detectAppVersionFromFilename() {
     const candidates = [APP_FILE_SOURCE_NAME];
     try {
@@ -3126,6 +3127,7 @@
   function buildAccountDataSnapshot(stateObj) {
     return {
       updatedAt: stateObj.updatedAt || new Date().toISOString(),
+      hasPendingCloudSync: Boolean(hasPendingCloudSync || (stateObj && stateObj.hasPendingCloudSync)),
       salon: stateObj.salon,
       opCategories: stateObj.opCategories,
       vehicles: stateObj.vehicles,
@@ -3180,6 +3182,10 @@
       : [...DEFAULT_OP_CATEGORIES];
 
     appState.updatedAt = src.updatedAt || new Date().toISOString();
+    if (typeof src.hasPendingCloudSync === "boolean") {
+      hasPendingCloudSync = src.hasPendingCloudSync;
+      appState.hasPendingCloudSync = src.hasPendingCloudSync;
+    }
     appState.salon = { ...base.salon, ...(src.salon || {}) };
     appState.opCategories = mergedCats.length ? mergedCats : [...DEFAULT_OP_CATEGORIES];
     appState.vehicles = Array.isArray(src.vehicles) ? src.vehicles : [];
@@ -3190,37 +3196,60 @@
     }
   }
 
-  function scheduleAutoCloudSync(delayMs = 1500) {
+  function flushPendingCloudSyncIfPossible(showFeedback = false) {
+    const auth = appState && appState.cloudAuth;
+    if (!auth || !auth.user || !auth.user.id) return;
+    if (navigator.onLine === false) {
+      hasPendingCloudSync = true;
+      appState.hasPendingCloudSync = true;
+      if (appState.cloudAuth && appState.cloudAuth.syncStatus !== "error") {
+        appState.cloudAuth.syncStatus = "pending_offline";
+      }
+      if (showFeedback) {
+        showToast("Mất mạng: đã lưu cục bộ, sẽ tự động đồng bộ khi có mạng");
+      }
+      return;
+    }
+    if (isSyncingNow) return;
+    syncWithSupabase(showFeedback, false);
+  }
+
+  function scheduleAutoCloudSync(delayMs = 250) {
     if (autoSyncTimer) {
       clearTimeout(autoSyncTimer);
       autoSyncTimer = null;
     }
     autoSyncTimer = setTimeout(() => {
       autoSyncTimer = null;
-      const auth = appState && appState.cloudAuth;
-      if (!navigator.onLine) return;
-      if (!auth || !auth.user || !auth.user.id) return;
-      if (isSyncingNow) return;
-      syncWithSupabase(false, false);
+      flushPendingCloudSyncIfPossible(false);
     }, delayMs);
   }
 
   function persistLocal(touchUpdatedAt = true, triggerCloudSync = true) {
     if (touchUpdatedAt) {
       appState.updatedAt = new Date().toISOString();
+      hasPendingCloudSync = true;
+      appState.hasPendingCloudSync = true;
     }
     const activeKey = getAccountKey(appState.cloudAuth && appState.cloudAuth.user);
     if (appState.cloudAuth) {
       appState.cloudAuth.activeAccountKey = activeKey;
     }
-    saveAccountDataToLocal(activeKey, buildAccountDataSnapshot(appState));
+    const snapshot = buildAccountDataSnapshot(appState);
+    saveAccountDataToLocal(activeKey, snapshot);
     try {
-      localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify(appState));
+      localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify({ ...appState, hasPendingCloudSync }));
     } catch (_) {}
-    saveToIDB(appState);
+    saveToIDB({ ...appState, hasPendingCloudSync });
+    try {
+      const nb = window.AndroidBridge || window.SalonNativeBridge;
+      if (nb && typeof nb.saveNativeStateMirror === "function") {
+        nb.saveNativeStateMirror(JSON.stringify(snapshot));
+      }
+    } catch (_) {}
 
     if (touchUpdatedAt && triggerCloudSync) {
-      scheduleAutoCloudSync(1500);
+      scheduleAutoCloudSync(250);
     }
   }
 
@@ -3492,13 +3521,19 @@
         ? (Date.parse(remoteData.updatedAt) || 0)
         : (remoteRow && remoteRow.updated_at ? (Date.parse(remoteRow.updated_at) || 0) : 0);
 
+      const hasLocalChangesToPush = Boolean(
+        hasPendingCloudSync ||
+        appState.hasPendingCloudSync ||
+        (localHasData && localTime > remoteTime + 500)
+      );
+
       const shouldDownloadRemote = Boolean(
+        !hasLocalChangesToPush &&
         remoteData &&
-        (Array.isArray(remoteData.vehicles) || Array.isArray(remoteData.opExpenses)) &&
+        (Array.isArray(remoteData.vehicles) || Array.isArray(remoteData.opExpenses) || Array.isArray(remoteData.customers)) &&
         (
-          (forceDownloadIfExists && remoteHasData) ||
           (!localHasData && remoteHasData) ||
-          (remoteTime > localTime && (remoteHasData || !localHasData))
+          (remoteTime > localTime + 500 && remoteHasData)
         )
       );
 
@@ -3538,6 +3573,8 @@
           throw new Error(upErr || "Lỗi đẩy dữ liệu lên Supabase");
         }
 
+        hasPendingCloudSync = false;
+        appState.hasPendingCloudSync = false;
         appState.cloudAuth.activeAccountKey = accountKey;
         appState.cloudAuth.lastSyncAt = new Date().toISOString();
         appState.cloudAuth.syncStatus = "online";
@@ -3546,6 +3583,8 @@
         if (showFeedback) showToast(`Đã sao lưu dữ liệu của ${auth.user.email || "tài khoản"} lên Supabase`);
       }
     } catch (err) {
+      hasPendingCloudSync = true;
+      appState.hasPendingCloudSync = true;
       appState.cloudAuth.syncStatus = "error";
       appState.cloudAuth.lastError = err && err.message ? err.message : "Lỗi đồng bộ Supabase";
       persistLocal(false, false);
@@ -6957,10 +6996,27 @@
 
     window.addEventListener("online", () => {
       if (appState.cloudAuth && appState.cloudAuth.user && (appState.cloudAuth.accessToken || appState.cloudAuth.refreshToken)) {
-        syncWithSupabase(false);
+        syncWithSupabase(hasPendingCloudSync || Boolean(appState.hasPendingCloudSync), false);
       } else {
         renderAccountTab();
       }
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        persistLocal(false, false);
+        if (navigator.onLine && (hasPendingCloudSync || appState.hasPendingCloudSync)) {
+          flushPendingCloudSyncIfPossible(false);
+        }
+      } else if (document.visibilityState === "visible") {
+        if (navigator.onLine && appState.cloudAuth && appState.cloudAuth.user && (appState.cloudAuth.accessToken || appState.cloudAuth.refreshToken)) {
+          syncWithSupabase(false, false);
+        }
+      }
+    });
+
+    window.addEventListener("pagehide", () => {
+      persistLocal(false, false);
     });
 
     document.getElementById("btnTestConnection")?.addEventListener("click", async () => {
@@ -7044,6 +7100,9 @@
     if (savedInitAccSnap && (Date.parse(savedInitAccSnap.updatedAt || 0) || 0) >= (Date.parse(appState.updatedAt || 0) || 0)) {
       applyAccountSnapshotToState(savedInitAccSnap, initAccKey);
     }
+    if (typeof appState.hasPendingCloudSync === "boolean") {
+      hasPendingCloudSync = appState.hasPendingCloudSync;
+    }
     applyTheme();
     applyDynamicDisplayLayout();
     bindEvents();
@@ -7060,7 +7119,7 @@
       appState.cloudAuth.user.id &&
       (appState.cloudAuth.accessToken || appState.cloudAuth.refreshToken)
     ) {
-      syncWithSupabase(false, true);
+      syncWithSupabase(false, false);
     }
   }
 
