@@ -2467,27 +2467,60 @@
             </label>
           </div>
 
-          <div id="vfJvSection" class="jv-panel" style="display:none;">
+          <div class="form-row-2">
             <div class="form-group">
-              <label class="form-label">Tên salon / đối tác chung vốn</label>
-              <input type="text" id="vfJvPartnerName" class="form-control" placeholder="VD: Salon Bình Minh" />
+              <label class="form-label">Hình thức thanh toán mua vào</label>
+              <div style="display:flex;gap:10px;align-items:center;padding-top:6px;">
+                <label class="checkbox-row" for="vfBuyCash" style="margin:0;padding:6px 10px;">
+                  <input type="checkbox" id="vfBuyCash" />
+                  <span style="font-size:12.5px;font-weight:700;">Tiền mặt</span>
+                </label>
+                <label class="checkbox-row" for="vfBuyTransfer" style="margin:0;padding:6px 10px;">
+                  <input type="checkbox" id="vfBuyTransfer" />
+                  <span style="font-size:12.5px;font-weight:700;">Chuyển khoản</span>
+                </label>
+              </div>
             </div>
+            <div class="form-group" id="vfBuyBankGroup" style="display:none;">
+              <label class="form-label">Ngân hàng / Nguồn chuyển khoản</label>
+              <div style="display:flex;gap:6px;position:relative;">
+                <select id="vfBuyBank" class="form-control" style="flex:1;"></select>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnOpenBuyBankMenu" style="height:40px;padding:0 10px;white-space:nowrap;">⋮ Ngân hàng</button>
+                <div id="buyBankMenuPopover" style="display:none;position:absolute;right:0;top:44px;z-index:30;width:min(300px,100%);background:var(--surface);border:1px solid var(--border-strong);border-radius:12px;box-shadow:var(--shadow-lg);padding:10px;">
+                  <div style="font-size:12px;font-weight:700;margin-bottom:6px;">Danh mục ngân hàng</div>
+                  <div style="display:flex;gap:6px;">
+                    <input type="text" id="inputNewBankCategory" class="form-control" style="height:36px;font-size:13px;" placeholder="VD: Vietcombank, Techcombank..." />
+                    <button type="button" class="btn btn-primary btn-sm" id="btnSaveBankCategory" style="height:36px;white-space:nowrap;">Tạo</button>
+                  </div>
+                  <div class="cat-tag-list" id="bankCategoryTagList" style="margin-top:8px;max-height:130px;overflow-y:auto;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="vfJvSection" class="jv-panel" style="display:none;">
             <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label">Số lượng đối tác chung vốn</label>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <input type="number" id="vfJvPartnerCount" class="form-control" min="1" max="20" value="1" />
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnAddJvPartner" style="height:40px;white-space:nowrap;">+ Đối tác</button>
+                </div>
+              </div>
               <div class="form-group">
                 <label class="form-label">Tiền gốc góp của mình (VNĐ)</label>
                 <input type="text" id="vfJvMyCapital" class="form-control money-input" placeholder="0" inputmode="numeric" />
               </div>
-              <div class="form-group">
-                <label class="form-label">Tiền gốc góp của đối tác (VNĐ)</label>
-                <input type="text" id="vfJvPartnerCapital" class="form-control money-input" placeholder="0" inputmode="numeric" />
-              </div>
             </div>
+
+            <div id="vfJvPartnersContainer" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;"></div>
+
             <div class="form-row-2">
               <div class="form-group" style="margin-bottom:0;">
-                <label class="form-label">Cách chia lãi (sau trừ chi phí)</label>
+                <label class="form-label">Cách chia lãi (sau trừ chi phí &amp; trừ giá bán)</label>
                 <select id="vfJvProfitMode" class="form-control">
                   <option value="capital">Theo tỷ lệ tiền gốc góp</option>
-                  <option value="custom">Điền tỷ lệ chia (%) của mình</option>
+                  <option value="custom">Điền tỷ lệ chia (%) từng đối tác</option>
                 </select>
               </div>
               <div class="form-group" style="margin-bottom:0;" id="vfJvCustomPctGroup">
@@ -2498,9 +2531,14 @@
             <div id="vfJvPreviewBox" class="calc-box"></div>
           </div>
 
-          <div class="form-group" style="margin-top:10px;">
-            <label class="form-label">Ghi chú tình trạng xe</label>
-            <textarea id="vfNote" class="form-control" placeholder="Tình trạng máy móc, thân vỏ, giấy tờ..."></textarea>
+          <<div class="form-group" style="margin-top:10px;">
+            <label class="form-label">Ghi chú tình trạng xe (kèm giờ:phút, ngày/tháng/năm)</label>
+            <div id="vfNoteHistoryList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;max-height:180px;overflow-y:auto;"></div>
+            <div style="display:flex;gap:6px;align-items:flex-end;">
+              <textarea id="vfNote" class="form-control" rows="2" placeholder="Nhập ghi chú mới về máy móc, thân vỏ, giấy tờ..."></textarea>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnAddVehicleNoteEntry" style="height:40px;white-space:nowrap;">+ Thêm ghi chú</button>
+            </div>
+          </div>
           </div>
         </div>
 
@@ -2620,6 +2658,23 @@
     </div>
   </div>
 
+  <!-- MODAL: CHI TIẾT KHÁCH HÀNG -->
+  <div class="modal-backdrop" id="customerDetailModal" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title" id="cdTitle">Chi tiết khách hàng</div>
+          <div class="modal-sub" id="cdSub"></div>
+        </div>
+        <button type="button" class="modal-close" id="btnCloseCustomerDetail" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body" id="customerDetailBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btnCloseCustomerDetailFooter">Đóng</button>
+        <button type="button" class="btn btn-primary" id="btnEditCustomerFromDetail">Sửa thông tin</button>
+      </div>
+    </div>
+  </div>
   <!-- MODAL: NHẬP / CHỈNH SỬA KHÁCH HÀNG -->
   <div class="modal-backdrop" id="customerFormModal">
     <div class="modal-sheet">
@@ -2743,6 +2798,91 @@
   const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_JyQU6Ia6Z9V0o6IX-OIhPg_aqdBISb8";
   const SUPABASE_TABLE = "user_backups";
 
+  const DEFAULT_BANK_CATEGORIES = [
+    "Vietcombank",
+    "Techcombank",
+    "MB Bank",
+    "BIDV",
+    "VPBank",
+    "ACB"
+  ];
+
+  let draftVehicleNotes = [];
+  let draftJvPartners = [];
+
+  function formatNowClockDateVN() {
+    const d = new Date();
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mi = String(d.getMinutes()).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yyyy = d.getFullYear();
+    return `${hh}:${mi} ${dd}/${mm}/${yyyy}`;
+  }
+
+  function getAllBankCategories() {
+    const list = Array.isArray(appState.bankCategories) && appState.bankCategories.length
+      ? appState.bankCategories
+      : DEFAULT_BANK_CATEGORIES;
+    return Array.from(new Set(list.map((x) => String(x || "").trim()).filter(Boolean)));
+  }
+
+  function renderBankSelectOptions(selectEl, selectedVal = "") {
+    if (!selectEl) return;
+    const banks = getAllBankCategories();
+    const chosen = selectedVal && banks.includes(selectedVal) ? selectedVal : (banks[0] || "");
+    selectEl.innerHTML = banks.map((b) => `<option value="${b}" ${b === chosen ? "selected" : ""}>${b}</option>`).join("");
+  }
+
+  function renderBankCategoryTags() {
+    const box = document.getElementById("bankCategoryTagList");
+    if (!box) return;
+    const banks = getAllBankCategories();
+    box.innerHTML = banks.map((b) => `
+      <span class="cat-tag-pill">
+        <span>${b}</span>
+        <button type="button" class="cat-tag-del" data-del-bankcat="${b}" title="Xóa ngân hàng">✕</button>
+      </span>
+    `).join("");
+  }
+
+  function normalizeJvPartners(v) {
+    const jv = (v && v.jv) || {};
+    if (Array.isArray(jv.partners) && jv.partners.length) {
+      return jv.partners.map((p, idx) => ({
+        id: p.id || `jvp_${idx + 1}`,
+        name: String(p.name || "").trim(),
+        capital: parseMoney(p.capital),
+        profitPct: Number.isFinite(Number(p.profitPct)) ? Number(p.profitPct) : 0
+      }));
+    }
+    const legacyCap = parseMoney(jv.partnerCapital);
+    const legacyName = String(jv.partnerName || "").trim();
+    if (legacyName || legacyCap > 0 || (v && v.isJv)) {
+      const myPct = Number.isFinite(Number(jv.myProfitPct)) ? Number(jv.myProfitPct) : 50;
+      return [{
+        id: "jvp_1",
+        name: legacyName || "Đối tác 1",
+        capital: legacyCap,
+        profitPct: jv.profitMode === "custom" ? Math.max(0, 100 - myPct) : 0
+      }];
+    }
+    return [];
+  }
+
+  function normalizeVehicleNotes(v) {
+    if (!v) return [];
+    if (Array.isArray(v.notesLog) && v.notesLog.length) {
+      return v.notesLog.map((item) => ({
+        time: String(item.time || "").trim(),
+        text: String(item.text || "").trim()
+      })).filter((item) => item.text);
+    }
+    if (v.note && String(v.note).trim()) {
+      return [{ time: v.importDate || "", text: String(v.note).trim() }];
+    }
+    return [];
+  }
   const DEFAULT_OP_CATEGORIES = [
     "Mặt bằng",
     "Nhân sự",
@@ -3108,7 +3248,11 @@
       updatedAt: raw.updatedAt || base.updatedAt,
       theme: raw.theme === "dark" ? "dark" : "light",
       accentColor: raw.accentColor || base.accentColor,
+      const mergedBanks = Array.isArray(raw.bankCategories) && raw.bankCategories.length
+      ? Array.from(new Set(raw.bankCategories.map((b) => String(b || "").trim()).filter(Boolean)))
+      : [...DEFAULT_BANK_CATEGORIES];
       opCategories: mergedCats,
+        bankCategories: mergedBanks,
       displayPref: { ...base.displayPref, ...(raw.displayPref || {}) },
       salon: { ...base.salon, ...(raw.salon || {}) },
       cloudAuth: { ...base.cloudAuth, ...(raw.cloudAuth || {}) },
@@ -3306,27 +3450,82 @@
     return { myExp, partnerExp };
   }
 
+  function getVehicleExpensesBreakdown(v) {
+    const exps = Array.isArray(v.expenses) ? v.expenses : [];
+    let vehicleCostTotal = 0;
+    let saleDeductionTotal = 0;
+    let myExp = 0;
+    let partnerExp = 0;
+
+    exps.forEach((ex) => {
+      const amt = parseMoney(ex.amount);
+      if (ex.chargeType === "sale_deduction") {
+        saleDeductionTotal += amt;
+      } else {
+        vehicleCostTotal += amt;
+        if (v.isJv) {
+          const paidBy = ex.paidBy || "me";
+          if (paidBy === "partner") {
+            partnerExp += amt;
+          } else if (paidBy === "split") {
+            const jv = v.jv || {};
+            const partners = normalizeJvPartners(v);
+            const partnerCap = partners.length
+              ? partners.reduce((s, p) => s + parseMoney(p.capital), 0)
+              : parseMoney(jv.partnerCapital);
+            const myCap = parseMoney(jv.myCapital);
+            const totCap = myCap + partnerCap;
+            const myShare = totCap > 0 ? (amt * (myCap / totCap)) : amt;
+            myExp += myShare;
+            partnerExp += (amt - myShare);
+          } else {
+            myExp += amt;
+          }
+        } else {
+          myExp += amt;
+        }
+      }
+    });
+
+    return {
+      totalExp: vehicleCostTotal + saleDeductionTotal,
+      vehicleCostTotal,
+      saleDeductionTotal,
+      myExp,
+      partnerExp
+    };
+  }
+
   function computeVehicleSettlement(v) {
     const buyPrice = parseMoney(v.buyPrice);
-    const totalExp = getVehicleExpensesTotal(v);
+    const expInfo = getVehicleExpensesBreakdown(v);
+    const totalExp = expInfo.totalExp;
+    const vehicleCostTotal = expInfo.vehicleCostTotal;
+    const saleDeductionTotal = expInfo.saleDeductionTotal;
+
     const isSold = v.status === "sold";
-    const sellPrice = isSold ? parseMoney(v.sellPrice) : 0;
+    const rawSellPrice = isSold ? parseMoney(v.sellPrice) : 0;
+    const effectiveSellPrice = isSold ? Math.max(0, rawSellPrice - saleDeductionTotal) : 0;
 
     if (!v.isJv) {
       const myCapital = buyPrice;
-      const netProfit = isSold ? (sellPrice - myCapital - totalExp) : 0;
-      const myTotalReturn = isSold ? (myCapital + totalExp + netProfit) : 0;
+      const netProfit = isSold ? (effectiveSellPrice - myCapital - vehicleCostTotal) : 0;
+      const myTotalReturn = isSold ? (myCapital + vehicleCostTotal + netProfit) : 0;
       return {
         isJv: false,
         myCapital,
         partnerCapital: 0,
+        partners: [],
         totalCapital: myCapital,
         myCapitalPct: 100,
         partnerCapitalPct: 0,
         totalExp,
-        myExp: totalExp,
+        vehicleCostTotal,
+        saleDeductionTotal,
+        myExp: vehicleCostTotal,
         partnerExp: 0,
-        sellPrice,
+        sellPrice: rawSellPrice,
+        effectiveSellPrice,
         netProfit,
         myProfit: netProfit,
         partnerProfit: 0,
@@ -3335,6 +3534,85 @@
       };
     }
 
+    const jv = v.jv || {};
+    const myCapital = parseMoney(jv.myCapital);
+    const partners = normalizeJvPartners(v);
+    const partnerCapital = partners.reduce((sum, p) => sum + parseMoney(p.capital), 0);
+    const totalCapital = myCapital + partnerCapital;
+    const myCapitalPct = totalCapital > 0 ? (myCapital / totalCapital) * 100 : 0;
+    const partnerCapitalPct = totalCapital > 0 ? (partnerCapital / totalCapital) * 100 : 0;
+    const myExp = expInfo.myExp;
+    const partnerExp = expInfo.partnerExp;
+    const netProfit = isSold ? (effectiveSellPrice - totalCapital - vehicleCostTotal) : 0;
+
+    let myProfitPct = myCapitalPct;
+    const partnerShares = partners.map((p) => {
+      const capPct = totalCapital > 0 ? (parseMoney(p.capital) / totalCapital) * 100 : 0;
+      return {
+        ...p,
+        capital: parseMoney(p.capital),
+        capitalPct: capPct,
+        profitPct: capPct,
+        profit: 0,
+        totalReturn: 0
+      };
+    });
+
+    if (jv.profitMode === "custom") {
+      const customMyPct = Number(jv.myProfitPct);
+      myProfitPct = Number.isFinite(customMyPct) ? Math.max(0, Math.min(100, customMyPct)) : myCapitalPct;
+      const remainingForPartners = Math.max(0, 100 - myProfitPct);
+      const sumCustomPartnerPct = partnerShares.reduce((s, p) => s + (Number.isFinite(Number(p.profitPct)) ? Math.max(0, Number(p.profitPct)) : 0), 0);
+      if (partnerShares.length === 1) {
+        partnerShares[0].profitPct = remainingForPartners;
+      } else if (partnerShares.length > 1) {
+        partnerShares.forEach((p) => {
+          const rawP = Number(p.profitPct) || 0;
+          p.profitPct = sumCustomPartnerPct > 0 ? (rawP / sumCustomPartnerPct) * remainingForPartners : (remainingForPartners / partnerShares.length);
+        });
+      }
+    }
+
+    const myProfit = isSold ? (netProfit * (myProfitPct / 100)) : 0;
+    let allocatedPartnerProfit = 0;
+    partnerShares.forEach((p, idx) => {
+      const pProfit = isSold
+        ? (idx === partnerShares.length - 1
+            ? (netProfit - myProfit - allocatedPartnerProfit)
+            : (netProfit * (p.profitPct / 100)))
+        : 0;
+      allocatedPartnerProfit += pProfit;
+      p.profit = pProfit;
+      p.totalReturn = isSold ? (p.capital + pProfit) : 0;
+    });
+
+    const partnerProfit = partnerShares.reduce((s, p) => s + p.profit, 0);
+    const partnerTotalReturn = partnerShares.reduce((s, p) => s + p.totalReturn, 0);
+    const myTotalReturn = isSold ? (myCapital + myExp + myProfit) : 0;
+
+    return {
+      isJv: true,
+      myCapital,
+      partnerCapital,
+      partners: partnerShares,
+      totalCapital,
+      myCapitalPct,
+      partnerCapitalPct,
+      myProfitPct,
+      totalExp,
+      vehicleCostTotal,
+      saleDeductionTotal,
+      myExp,
+      partnerExp,
+      sellPrice: rawSellPrice,
+      effectiveSellPrice,
+      netProfit,
+      myProfit,
+      partnerProfit,
+      myTotalReturn,
+      partnerTotalReturn
+    };
+  }
     const jv = v.jv || {};
     const myCapital = parseMoney(jv.myCapital);
     const partnerCapital = parseMoney(jv.partnerCapital);
@@ -4692,7 +4970,7 @@
       const reminderLabel = formatReminderDisplay(c.reminderAt, c.reminderNotified);
 
       return `
-        <div class="crm-card">
+        <div class="crm-card" data-open-customer="${c.id}" style="cursor:pointer;">
           <div class="crm-card-header">
             <div>
               <div style="font-size:14.5px;font-weight:700;">${c.name || "Khách hàng"}</div>
@@ -4728,6 +5006,57 @@
     }).join("");
   }
 
+  function openCustomerDetail(customerId) {
+    const c = (appState.customers || []).find((x) => x.id === customerId);
+    if (!c) return;
+    activeDetailCustomerId = customerId;
+    renderCustomerDetailModal();
+    document.getElementById("customerDetailModal")?.classList.add("open");
+    syncVisualViewportVars();
+  }
+
+  function closeCustomerDetail() {
+    document.getElementById("customerDetailModal")?.classList.remove("open");
+    activeDetailCustomerId = null;
+  }
+
+  function renderCustomerDetailModal() {
+    const c = (appState.customers || []).find((x) => x.id === activeDetailCustomerId);
+    const body = document.getElementById("customerDetailBody");
+    if (!c || !body) return;
+
+    const meta = CUSTOMER_STATUS_META[c.status] || CUSTOMER_STATUS_META.interested;
+    const notes = normalizeCustomerNotes(c);
+    const apptMeta = typeof getCustomerAppointmentMeta === "function" ? getCustomerAppointmentMeta(c) : null;
+
+    document.getElementById("cdTitle").textContent = c.name || "Khách hàng";
+    document.getElementById("cdSub").textContent = `${meta.label} • Ngày gọi: ${c.contactDate || c.callDate || "-"}`;
+
+    body.innerHTML = `
+      <div class="card" style="margin-bottom:10px;">
+        <div class="calc-line"><span>Số điện thoại:</span><strong>${c.phone ? `<a href="tel:${c.phone}" style="color:var(--primary);text-decoration:none;">${c.phone}</a>` : "-"}</strong></div>
+        <div class="calc-line"><span>Địa chỉ:</span><strong>${c.address || "-"}</strong></div>
+        <div class="calc-line"><span>Xe đang quan tâm:</span><strong>${c.interestedVehicleName || "Chưa chọn xe"}</strong></div>
+        <div class="calc-line"><span>Lịch hẹn gọi lại:</span><strong>${apptMeta ? apptMeta.timeLabel : "Chưa đặt lịch"}</strong></div>
+      </div>
+
+      <div class="card" style="margin-bottom:0;">
+        <div class="section-title" style="font-size:13.5px;margin-bottom:8px;">Lịch sử ghi chú trao đổi (${notes.length})</div>
+        <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;max-height:220px;overflow-y:auto;">
+          ${notes.length ? notes.map((n) => `
+            <div class="list-row-item" style="flex-direction:column;align-items:flex-start;gap:2px;">
+              <div style="font-size:11px;font-weight:700;color:var(--primary);">${n.time || "Mốc thời gian"}</div>
+              <div style="font-size:12.5px;color:var(--text);white-space:pre-line;">${escapeHtmlText(n.text)}</div>
+            </div>
+          `).join("") : `<div style="font-size:12px;color:var(--text-3);">Chưa có ghi chú trao đổi nào.</div>`}
+        </div>
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="cdQuickNoteInput" class="form-control" placeholder="Thêm ghi chú trao đổi mới..." />
+          <button type="button" class="btn btn-primary btn-sm" id="btnCdAddNote" style="white-space:nowrap;">+ Lưu</button>
+        </div>
+      </div>
+    `;
+  }
   function renderAll() {
     applyDynamicDisplayLayout();
     renderHeader();
@@ -5062,6 +5391,7 @@
       `;
     } else if (activeDetailTab === "expenses") {
       const exps = Array.isArray(v.expenses) ? v.expenses : [];
+      const partnerSummaryText = (st.partners || []).map((p, idx) => `${p.name || ("Đối tác " + (idx + 1))}: ${formatMoney(p.capital)}`).join(", ");
       content.innerHTML = `
         <div class="card">
           <div class="section-title" style="font-size:13.5px;margin-bottom:8px;">Thêm chi phí phát sinh cho xe</div>
@@ -5076,7 +5406,14 @@
             </div>
           </div>
           <div class="form-row-2">
-            <div class="form-group" style="margin-bottom:0;">
+            <div class="form-group">
+              <label class="form-label">Loại áp dụng khoản chi</label>
+              <select id="newCarExpChargeType" class="form-control">
+                <option value="vehicle_cost">Cộng vào chi phí xe</option>
+                <option value="sale_deduction">Trừ vào giá bán chốt</option>
+              </select>
+            </div>
+            <div class="form-group">
               <label class="form-label">Ngày chi</label>
               <div class="date-field-wrap">
                 <input type="text" id="newCarExpDate" class="form-control date-input-field" value="${todayDDMMYYYY()}" inputmode="numeric" />
@@ -5085,6 +5422,8 @@
                 </button>
               </div>
             </div>
+          </div>
+          <div class="form-row-2">
             ${v.isJv ? `
               <div class="form-group" style="margin-bottom:0;">
                 <label class="form-label">Bên chi tiền</label>
@@ -5108,9 +5447,11 @@
           <div class="section-title" style="font-size:13.5px;margin-bottom:6px;">Bảng quyết toán vốn &amp; lãi (Gốc + Chi phí + Lãi)</div>
           <div class="calc-line"><span>Tiền gốc của mình:</span><strong>${formatMoney(st.myCapital)} (${st.myCapitalPct.toFixed(1)}%)</strong></div>
           ${v.isJv ? `
-            <div class="calc-line"><span>Tiền gốc đối tác (${v.jv?.partnerName || "Đối tác"}):</span><strong>${formatMoney(st.partnerCapital)} (${st.partnerCapitalPct.toFixed(1)}%)</strong></div>
+            <div class="calc-line"><span>Tiền gốc đối tác (${partnerSummaryText || v.jv?.partnerName || "Đối tác"}):</span><strong>${formatMoney(st.partnerCapital)} (${st.partnerCapitalPct.toFixed(1)}%)</strong></div>
           ` : ""}
-          <div class="calc-line"><span>Tổng chi phí xe:</span><strong>${formatMoney(st.totalExp)}</strong></div>
+          <div class="calc-line"><span>Tổng chi phí xe (cộng chi phí):</span><strong>${formatMoney(st.vehicleCostTotal)}</strong></div>
+          <div class="calc-line"><span>Khoản trừ vào giá bán:</span><strong style="color:var(--warning);">${formatMoney(st.saleDeductionTotal)}</strong></div>
+          <div class="calc-line"><span>Giá bán thực tính lãi:</span><strong>${formatMoney(st.effectiveSellPrice)}</strong></div>
           ${v.isJv ? `
             <div class="calc-line"><span>Chi phí xe: Mình chi / Đối tác chi:</span><strong>${formatMoney(st.myExp)} / ${formatMoney(st.partnerExp)}</strong></div>
           ` : ""}
@@ -5125,15 +5466,18 @@
         </div>
 
         <div>
-          ${exps.length ? exps.map((ex) => `
+          ${exps.length ? exps.map((ex) => {
+            const isDed = ex.chargeType === "sale_deduction";
+            return `
             <div class="list-row-item">
               <div>
-                <div style="font-weight:700;font-size:13px;">${ex.title || "Chi phí xe"} • <span style="color:var(--danger);">${formatMoney(ex.amount)}</span></div>
-                <div style="font-size:11.5px;color:var(--text-3);">${ex.date || ""} ${v.isJv ? "• " + (ex.paidBy === "partner" ? "Đối tác chi" : (ex.paidBy === "split" ? "Chia theo gốc" : "Mình chi")) : ""}</div>
+                <div style="font-weight:700;font-size:13px;">${ex.title || "Chi phí xe"} • <span style="color:${isDed ? "var(--warning)" : "var(--danger)"};">${isDed ? "-" : ""}${formatMoney(ex.amount)}</span></div>
+                <div style="font-size:11.5px;color:var(--text-3);">${ex.date || ""} • ${isDed ? "Trừ vào giá bán" : "Cộng vào chi phí xe"} ${v.isJv ? "• " + (ex.paidBy === "partner" ? "Đối tác chi" : (ex.paidBy === "split" ? "Chia theo gốc" : "Mình chi")) : ""}</div>
               </div>
               <button type="button" class="mini-action-btn" data-del-carexp="${ex.id}" style="color:var(--danger);">Xóa</button>
             </div>
-          `).join("") : `<div style="font-size:12px;color:var(--text-3);">Chưa có chi phí phát sinh cho xe này.</div>`}
+          `;
+          }).join("") : `<div style="font-size:12px;color:var(--text-3);">Chưa có chi phí phát sinh cho xe này.</div>`}
         </div>
       `;
     } else if (activeDetailTab === "sale") {
@@ -5167,6 +5511,21 @@
           <div class="form-group">
             <label class="form-label">Giá bán chốt (VNĐ)</label>
             <input type="text" id="detSellPrice" class="form-control money-input" value="${v.sellPrice ? formatMoneyInputStr(v.sellPrice) : ""}" inputmode="numeric" />
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">Hình thức nhận tiền bán</label>
+              <select id="detSalePayMethod" class="form-control">
+                <option value="cash" ${v.salePayMethod === "cash" ? "selected" : ""}>Tiền mặt</option>
+                <option value="transfer" ${v.salePayMethod === "transfer" ? "selected" : ""}>Chuyển khoản</option>
+              </select>
+            </div>
+            <div class="form-group" id="detSaleBankGroup" style="display:${v.salePayMethod === "transfer" ? "block" : "none"};">
+              <label class="form-label">Ngân hàng nhận tiền</label>
+              <select id="detSaleBank" class="form-control">
+                ${getAllBankCategories().map((b) => `<option value="${b}" ${v.saleBank === b ? "selected" : ""}>${b}</option>`).join("")}
+              </select>
+            </div>
           </div>
           <div class="form-row-2">
             <div class="form-group">
@@ -6798,7 +7157,39 @@
         persistLocal(true);
         renderCustomersTab();
         showToast("Đã xóa khách hàng");
+        return;
       }
+      const card = e.target.closest("[data-open-customer]");
+      if (card && !e.target.closest("a[href^='tel:']")) {
+        openCustomerDetail(card.getAttribute("data-open-customer"));
+      }
+    });
+
+    document.getElementById("btnCloseCustomerDetail")?.addEventListener("click", closeCustomerDetail);
+    document.getElementById("btnCloseCustomerDetailFooter")?.addEventListener("click", closeCustomerDetail);
+    document.getElementById("btnEditCustomerFromDetail")?.addEventListener("click", () => {
+      const id = activeDetailCustomerId;
+      closeCustomerDetail();
+      if (id) openCustomerModal(id);
+    });
+    document.getElementById("customerDetailBody")?.addEventListener("click", (e) => {
+      if (!e.target.closest("#btnCdAddNote")) return;
+      const inp = document.getElementById("cdQuickNoteInput");
+      const text = (inp?.value || "").trim();
+      if (!text) {
+        showToast("Vui lòng nhập nội dung ghi chú");
+        return;
+      }
+      const c = (appState.customers || []).find((x) => x.id === activeDetailCustomerId);
+      if (!c) return;
+      const arr = normalizeCustomerNotes(c);
+      arr.push({ time: formatNowClockDateVN(), text });
+      c.notes = arr;
+      c.note = text;
+      persistLocal(true);
+      renderCustomerDetailModal();
+      renderCustomersTab();
+      showToast("Đã lưu ghi chú trao đổi");
     });
 
     document.querySelectorAll("[data-remind-preset]").forEach((btn) => {
