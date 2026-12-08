@@ -1,0 +1,7 @@
+{
+  "version": "v2.3.5.9",
+  "web_version": "v2.3.5.9",
+  "latestVersion": "v2.3.5.9",
+  "apkUrl": "",
+  "notes": "v2.3.5.9: Giảm mạnh dữ liệu đồng bộ Supabase (chỉ hỏi giờ cập nhật trước, gom lần đẩy, giảm cỡ ảnh thêm mới)."
+}
