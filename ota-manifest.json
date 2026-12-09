@@ -2,6 +2,6 @@
   "version": "v2.4.0",
   "web_version": "v2.4.0",
   "latestVersion": "v2.4.0",
-  "apkUrl": "",
+  "apkUrl": "https://github.com/tranquochieu92/Xe-Cu-Native/releases/download/V2.4.0/app-debug.apk",
   "notes": "v2.4.0: Đồng bộ Supabase theo từng bản ghi, ảnh lưu riêng trong kho ảnh. Cần chạy file SQL trước khi dùng."
 }
