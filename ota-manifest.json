@@ -1,7 +1,7 @@
 {
-  "version": "v2.3.5.9",
-  "web_version": "v2.3.5.9",
-  "latestVersion": "v2.3.5.9",
+  "version": "v2.4.0",
+  "web_version": "v2.4.0",
+  "latestVersion": "v2.4.0",
   "apkUrl": "",
-  "notes": "v2.3.5.9: Giảm mạnh dữ liệu đồng bộ Supabase (chỉ hỏi giờ cập nhật trước, gom lần đẩy, giảm cỡ ảnh thêm mới)."
+  "notes": "v2.4.0: Đồng bộ Supabase theo từng bản ghi, ảnh lưu riêng trong kho ảnh. Cần chạy file SQL trước khi dùng."
 }
