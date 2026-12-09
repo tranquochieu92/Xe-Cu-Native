@@ -2,6 +2,6 @@
   "version": "v2.4.1",
   "web_version": "v2.4.1",
   "latestVersion": "v2.4.1",
-  "apkUrl": "",
+  "apkUrl": "https://github.com/tranquochieu92/Xe-Cu-Native/releases/download/V2.4.1/SalonXeCu-v2.4.1.apk",
   "notes": "v2.4.1: Nút nổi cùng vị trí ở các tab, báo lỗi đăng nhập, xem ảnh vuốt trái/phải/xuống, vuốt chuyển tab, sửa hiển thị đè thanh trạng thái, thông báo hiện đúng."
 }
