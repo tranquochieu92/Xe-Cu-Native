@@ -1,7 +1,7 @@
 {
-  "version": "v2.4.3",
-  "web_version": "v2.4.3",
-  "latestVersion": "v2.4.3",
+  "version": "v2.4.4",
+  "web_version": "v2.4.4",
+  "latestVersion": "v2.4.4",
   "apkUrl": "",
-  "notes": "v2.4.3: Chuyển tab trượt liền mạch không mờ, vuốt lên/xuống thoát xem ảnh, vuốt trái/phải trong thông tin xe, bấm thông báo nhắc lịch mở đúng khách."
+  "notes": "v2.4.4: Sửa địa chỉ kiểm tra OTA (không còn dùng địa chỉ cũ lưu trong máy)."
 }
