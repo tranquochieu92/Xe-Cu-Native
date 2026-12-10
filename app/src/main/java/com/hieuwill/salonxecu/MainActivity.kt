@@ -109,15 +109,35 @@ class MainActivity : AppCompatActivity() {
         setupWebView()
         setupBackNavigation()
 
-        val initialTab = intent?.getStringExtra("open_tab")
-        if (!initialTab.isNullOrBlank()) {
-            webView.postDelayed({
-                webView.evaluateJavascript(
-                    "if (window.switchTab) { window.switchTab('$initialTab'); }",
-                    null
-                )
-            }, 600)
+        handleLaunchIntent(intent, 700L)
+    }
+
+    // Khi app đang chạy mà người dùng bấm vào thông báo nhắc lịch
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLaunchIntent(intent, 150L)
+    }
+
+    // Bấm thông báo: mở đúng tab, hoặc đúng thông tin khách nếu có customer_id
+    private fun handleLaunchIntent(launchIntent: Intent?, delayMs: Long) {
+        if (launchIntent == null || !::webView.isInitialized) return
+        val customerId = launchIntent.getStringExtra("customer_id")
+        val tab = launchIntent.getStringExtra("open_tab")
+        if (customerId.isNullOrBlank() && tab.isNullOrBlank()) return
+
+        // Xóa dữ liệu đã dùng để không mở lại lần nữa khi quay lại app
+        launchIntent.removeExtra("customer_id")
+        launchIntent.removeExtra("open_tab")
+
+        val js = if (!customerId.isNullOrBlank()) {
+            val quoted = org.json.JSONObject.quote(customerId)
+            "window.__pendingCustomerId = $quoted; " +
+                "if (window.openCustomerFromNative) { window.openCustomerFromNative($quoted); window.__pendingCustomerId = null; }"
+        } else {
+            "if (window.switchTab) { window.switchTab('${tab ?: ""}'); }"
         }
+        webView.postDelayed({ webView.evaluateJavascript(js, null) }, delayMs)
     }
 
     private fun setupSystemInsets() {
@@ -296,6 +316,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             addJavascriptInterface(NativeAndroidBridge(this@MainActivity), "AndroidBridge")
+            addJavascriptInterface(ShareBridge(this@MainActivity), "ShareBridge")
 
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(
@@ -404,16 +425,16 @@ class MainActivity : AppCompatActivity() {
                 webView.evaluateJavascript(
                     """
                     (function() {
+                      const lb = document.getElementById('photoLightbox');
+                      if (lb && lb.classList.contains('open')) {
+                        const btn = document.getElementById('btnCloseLightbox');
+                        if (btn) { btn.click(); return 'lightbox_closed'; }
+                      }
                       const openModals = Array.from(document.querySelectorAll('.modal-backdrop.open'));
                       if (openModals.length > 0) {
                         const topModal = openModals[openModals.length - 1];
                         const closeBtn = topModal.querySelector('button[id*="Close"], button[id*="Cancel"]');
                         if (closeBtn) { closeBtn.click(); return 'modal_closed'; }
-                      }
-                      const lb = document.getElementById('photoLightbox');
-                      if (lb && lb.classList.contains('open')) {
-                        const btn = document.getElementById('btnCloseLightbox');
-                        if (btn) { btn.click(); return 'lightbox_closed'; }
                       }
                       return 'none';
                     })();
