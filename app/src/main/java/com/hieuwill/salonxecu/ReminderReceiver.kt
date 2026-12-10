@@ -30,6 +30,8 @@ class ReminderReceiver : BroadcastReceiver() {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("open_tab", targetTab)
             putExtra("reminder_id", reminderId)
+            // Mã nhắc lịch chính là mã khách hàng: app dùng nó để mở đúng thông tin khách
+            putExtra("customer_id", reminderId)
         }
         val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val pendingIntent = PendingIntent.getActivity(
