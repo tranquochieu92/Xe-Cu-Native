@@ -1,7 +1,7 @@
 {
-  "version": "v2.4.4",
-  "web_version": "v2.4.4",
-  "latestVersion": "v2.4.4",
+  "version": "v2.4.5",
+  "web_version": "v2.4.5",
+  "latestVersion": "v2.4.5",
   "apkUrl": "",
-  "notes": "v2.4.4: Sửa địa chỉ kiểm tra OTA (không còn dùng địa chỉ cũ lưu trong máy)."
+  "notes": "v2.4.5: Thêm nhóm Khách bán xe, vuốt chuyển bước khi nhập xe, nút Sửa cạnh Đóng, nút Gọi sang phải, chống chớp màu khi mở app."
 }
