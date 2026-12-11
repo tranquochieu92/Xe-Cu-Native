@@ -40,6 +40,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var webView: WebView
+    // Màu nền theo giao diện sáng/tối của app (tránh chớp trắng/đen khi mở app)
+    private var themeBg: Int = 0xFFF6F7FB.toInt()
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var cameraPhotoUri: Uri? = null
     private var connectivityManager: ConnectivityManager? = null
@@ -91,16 +93,21 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.setBackgroundDrawableResource(android.R.color.white)
+        val savedDark = getSharedPreferences("salon_ui", Context.MODE_PRIVATE).getBoolean("theme_dark", false)
+        themeBg = if (savedDark) 0xFF0B0F19.toInt() else 0xFFF6F7FB.toInt()
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(themeBg))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = true
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !savedDark
+            isAppearanceLightNavigationBars = !savedDark
+        }
 
         binding = ActivityMainBinding.inflate(layoutInflater)
-        binding.root.setBackgroundColor(Color.WHITE)
+        binding.root.setBackgroundColor(themeBg)
         setContentView(binding.root)
 
         setupSystemInsets()
@@ -110,6 +117,28 @@ class MainActivity : AppCompatActivity() {
         setupBackNavigation()
 
         handleLaunchIntent(intent, 700L)
+    }
+
+    // Web báo giao diện sáng/tối đã đổi: lưu lại để lần mở sau đúng màu ngay từ đầu
+    fun onThemeChangedFromWeb(isDark: Boolean) {
+        val prefs = getSharedPreferences("salon_ui", Context.MODE_PRIVATE)
+        if (prefs.contains("theme_dark") && prefs.getBoolean("theme_dark", false) == isDark) return
+        prefs.edit().putBoolean("theme_dark", isDark).apply()
+        runOnUiThread { applyThemeColors(isDark) }
+    }
+
+    private fun applyThemeColors(isDark: Boolean) {
+        themeBg = if (isDark) 0xFF0B0F19.toInt() else 0xFFF6F7FB.toInt()
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(themeBg))
+        if (::binding.isInitialized) {
+            binding.root.setBackgroundColor(themeBg)
+            binding.webContainer.setBackgroundColor(themeBg)
+        }
+        if (::webView.isInitialized) webView.setBackgroundColor(themeBg)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !isDark
+            isAppearanceLightNavigationBars = !isDark
+        }
     }
 
     // Khi app đang chạy mà người dùng bấm vào thông báo nhắc lịch
@@ -289,7 +318,7 @@ class MainActivity : AppCompatActivity() {
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT
             )
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(themeBg)
             alpha = 0f
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
             isVerticalScrollBarEnabled = true
@@ -404,7 +433,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        binding.webContainer.setBackgroundColor(Color.WHITE)
+        binding.webContainer.setBackgroundColor(themeBg)
         binding.webContainer.removeAllViews()
         binding.webContainer.addView(webView)
         webView.loadUrl(OtaUpdateManager.getWebEntryUrl(this))
