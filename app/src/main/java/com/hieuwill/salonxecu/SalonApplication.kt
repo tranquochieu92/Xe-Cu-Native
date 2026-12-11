@@ -4,15 +4,28 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
+import androidx.appcompat.app.AppCompatDelegate
 
 class SalonApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        applySavedNightMode()
         createNotificationChannels()
+    }
+
+    // Cho màn hình khởi động theo đúng giao diện sáng/tối bạn đã chọn trong app
+    private fun applySavedNightMode() {
+        val prefs = getSharedPreferences("salon_ui", Context.MODE_PRIVATE)
+        if (!prefs.contains("theme_dark")) return
+        AppCompatDelegate.setDefaultNightMode(
+            if (prefs.getBoolean("theme_dark", false)) AppCompatDelegate.MODE_NIGHT_YES
+            else AppCompatDelegate.MODE_NIGHT_NO
+        )
     }
 
     private fun createNotificationChannels() {

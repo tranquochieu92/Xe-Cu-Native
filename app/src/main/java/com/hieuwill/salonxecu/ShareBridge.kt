@@ -16,6 +16,12 @@ import java.io.File
  */
 class ShareBridge(private val activity: MainActivity) {
 
+    // Web báo giao diện sáng/tối để phần Android đổi màu nền cho khớp
+    @JavascriptInterface
+    fun setAppTheme(isDark: Boolean) {
+        activity.onThemeChangedFromWeb(isDark)
+    }
+
     @JavascriptInterface
     fun shareImages(jsonArray: String?, title: String?) {
         try {
