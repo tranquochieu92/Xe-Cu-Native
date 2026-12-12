@@ -1,7 +1,7 @@
 {
-  "version": "v2.4.5",
-  "web_version": "v2.4.5",
-  "latestVersion": "v2.4.5",
-  "apkUrl": "https://github.com/tranquochieu92/Xe-Cu-Native/releases/download/V2.4.5/SalonXeCu-v2.4.5-APK.apk",
-  "notes": "v2.4.5: Thêm nhóm Khách bán xe, vuốt chuyển bước khi nhập xe, nút Sửa cạnh Đóng, nút Gọi sang phải, chống chớp màu khi mở app."
+  "version": "v2.4.6",
+  "web_version": "v2.4.6",
+  "latestVersion": "v2.4.6",
+  "apkUrl": "",
+  "notes": "v2.4.6: Khách bán xe có kết quả (không mua được / mua thành công / cộng thợ), ảnh xe bán, khách mới cập nhật lên đầu; thanh phần trăm khi cập nhật OTA."
 }
