@@ -16,6 +16,12 @@ import java.io.File
  */
 class ShareBridge(private val activity: MainActivity) {
 
+    // Web báo cỡ chữ (phần trăm) để phần Android phóng chữ
+    @JavascriptInterface
+    fun setTextZoom(percent: Int) {
+        activity.onTextZoomFromWeb(percent)
+    }
+
     // Web báo giao diện sáng/tối để phần Android đổi màu nền cho khớp
     @JavascriptInterface
     fun setAppTheme(isDark: Boolean) {

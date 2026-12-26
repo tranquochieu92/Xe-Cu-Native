@@ -119,6 +119,15 @@ class MainActivity : AppCompatActivity() {
         handleLaunchIntent(intent, 700L)
     }
 
+    // Web báo cỡ chữ (%), kể cả tự tăng khi cắm màn hình rời
+    fun onTextZoomFromWeb(percent: Int) {
+        val p = percent.coerceIn(70, 220)
+        getSharedPreferences("salon_ui", Context.MODE_PRIVATE).edit().putInt("text_zoom", p).apply()
+        runOnUiThread {
+            if (::webView.isInitialized && webView.settings.textZoom != p) webView.settings.textZoom = p
+        }
+    }
+
     // Web báo giao diện sáng/tối đã đổi: lưu lại để lần mở sau đúng màu ngay từ đầu
     fun onThemeChangedFromWeb(isDark: Boolean) {
         val prefs = getSharedPreferences("salon_ui", Context.MODE_PRIVATE)
@@ -326,6 +335,8 @@ class MainActivity : AppCompatActivity() {
             overScrollMode = View.OVER_SCROLL_NEVER
 
             settings.apply {
+                // Cỡ chữ đã lưu (phóng chữ của WebView, bố cục không bị vỡ)
+                textZoom = getSharedPreferences("salon_ui", Context.MODE_PRIVATE).getInt("text_zoom", 100)
                 javaScriptEnabled = true
                 domStorageEnabled = true
                 databaseEnabled = true
